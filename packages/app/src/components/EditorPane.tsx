@@ -224,7 +224,12 @@ export function EditorPane({ onOpenSearch }: EditorPaneProps = {}) {
   // fallback). No-ops on the web host (no terminal).
   function sendSelectionToTerminal(newTab: boolean): boolean {
     if (!terminalAvailable || activeDocName == null) return false;
-    const snapshot = getSelectionContext(activeDocName, editorMode);
+    // The read-only clean view publishes no selection context of its own —
+    // map it onto the WYSIWYG surface (same fallback the stats footer uses).
+    const snapshot = getSelectionContext(
+      activeDocName,
+      editorMode === 'source' ? 'source' : 'wysiwyg',
+    );
     const selectionMarkdown = snapshot?.markdown ?? '';
     if (selectionMarkdown.trim() === '') return false;
     // Trailing soft newlines (\n, not \r — no submit) drop the CLI input caret

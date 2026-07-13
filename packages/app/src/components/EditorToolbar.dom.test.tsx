@@ -36,7 +36,7 @@ describe('EditorToolbar runtime layout', () => {
       <TooltipProvider>
         <EditorToolbar
           activeDocName={activeDocName}
-          isSourceMode={false}
+          editorMode="wysiwyg"
           sourceDisabled={false}
           onModeChange={() => {}}
           showAddPropertyButton={true}

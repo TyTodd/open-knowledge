@@ -54,6 +54,12 @@ const EXPECTED_TOOLS = [
   // GitHub-sync conflicts
   'conflicts',
   'resolve_conflict',
+  // Annotations — suggestions + comments review flow
+  'suggest',
+  'comment',
+  'annotations',
+  'resolve_suggestion',
+  'resolve_comment',
   // Workflow
   'workflow',
 ] as const;
@@ -123,13 +129,13 @@ function captureRegistered(): string[] {
   return names;
 }
 
-describe('registerAllTools — 19-tool surface (SPEC.md §9.1 / AC8 + PRD-6935 install + skills read)', () => {
-  test('registers exactly 19 tools', () => {
+describe('registerAllTools — 24-tool surface (SPEC.md §9.1 / AC8 + PRD-6935 install + skills read + annotations)', () => {
+  test('registers exactly 24 tools', () => {
     const names = captureRegistered();
-    expect(names.length).toBe(19);
+    expect(names.length).toBe(24);
   });
 
-  test('the 19 expected tool names are all present', () => {
+  test('the 24 expected tool names are all present', () => {
     const names = new Set(captureRegistered());
     for (const expected of EXPECTED_TOOLS) {
       expect(names).toContain(expected);
@@ -168,7 +174,11 @@ describe('registerAllTools — 19-tool surface (SPEC.md §9.1 / AC8 + PRD-6935 i
  * On the auto-approved side: `write` / `edit` / `checkpoint` / `restore_version`
  * / `resolve_conflict` all mutate KB content, but the shadow repo versions every
  * write, so `history` + `restore_version` recover them. `exec` is a read-only
- * allowlisted sandbox. `install` is NOT here — it projects executable skill
+ * allowlisted sandbox. The annotation tools follow the same logic: they
+ * read/write CriticMarkup tags in the doc source through the same
+ * shadow-repo-versioned agent-patch path as `edit` (`annotations` is a pure
+ * read), so `history` + `restore_version` recover every annotation write.
+ * `install` is NOT here — it projects executable skill
  * scripts into the agent's own config dir, which no KB version history undoes.
  */
 const OK_AUTO_APPROVED_TOOLS = [
@@ -186,6 +196,11 @@ const OK_AUTO_APPROVED_TOOLS = [
   'restore_version',
   'conflicts',
   'resolve_conflict',
+  'suggest',
+  'comment',
+  'annotations',
+  'resolve_suggestion',
+  'resolve_comment',
   'workflow',
 ] as const;
 

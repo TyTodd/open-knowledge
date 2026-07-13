@@ -1,6 +1,6 @@
 /**
- * useEditorMode — persists the user's editor mode (`wysiwyg` / `source`) to
- * localStorage as a user-global preference.
+ * useEditorMode — persists the user's editor mode (`wysiwyg` / `source` /
+ * `source-clean`) to localStorage as a user-global preference.
  *
  * Read-once: the hook reads localStorage exactly once in its `useState`
  * initializer. Every `setMode` call writes to localStorage so the last toggle
@@ -19,7 +19,12 @@ const STORAGE_KEY = 'ok-editor-mode-v1';
 
 // Single source for the persistable mode set — `EditorModeValue` and the
 // type guard both derive from this so adding a value updates both atomically.
-export const EDITOR_MODE_VALUES = ['wysiwyg', 'source'] as const;
+// `source-clean` is the read-only CriticMarkup-stripped projection of the
+// source ("what the file reads like if every pending change is rejected").
+// Migration: values persisted by older builds that are no longer (or not yet)
+// in this set fall through `isEditorModeValue` and land on the default
+// `wysiwyg` — no explicit migration table needed.
+export const EDITOR_MODE_VALUES = ['wysiwyg', 'source', 'source-clean'] as const;
 
 export type EditorModeValue = (typeof EDITOR_MODE_VALUES)[number];
 

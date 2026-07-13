@@ -60,6 +60,9 @@ import type { PropDef } from '../registry/types.ts';
 import type {
   CommentBlockMdast,
   CommentMdast,
+  CriticAddMdast,
+  CriticCommentMdast,
+  CriticDelMdast,
   WikiLinkEmbedMdast,
   WikiLinkMdast,
 } from './mdast-augmentation.ts';
@@ -578,6 +581,28 @@ function buildMdastToPmHandlers(
       sourceForm: node.data?.sourceForm ?? 'percent',
       sourceLayout: node.data?.sourceLayout ?? 'block',
     }));
+  }
+
+  // CriticMarkup — see critic-markup-promoter.ts. Container tags become
+  // marks over their (markdown-formatted) content; only the `sub` flag
+  // survives into PM (the promoter-local `critic*` data fields are consumed
+  // by stripCriticMarkup within the same parse).
+  if (m.criticAdd) {
+    handlers.criticAdd = toPmMark(m.criticAdd, (node: CriticAddMdast) => ({
+      sub: node.data?.sub === true,
+    }));
+  }
+  if (m.criticDel) {
+    handlers.criticDel = toPmMark(m.criticDel, (node: CriticDelMdast) => ({
+      sub: node.data?.sub === true,
+    }));
+  }
+  if (m.criticHighlight) {
+    handlers.criticHighlight = toPmMark(m.criticHighlight);
+  }
+  if (n.criticComment) {
+    handlers.criticComment = (node: CriticCommentMdast) =>
+      n.criticComment.createAndFill({ text: node.value ?? '' });
   }
 
   if (m.emphasis) {
@@ -1490,6 +1515,30 @@ function buildPmToMdastHandlers(
         sourceLayout: pmNode.attrs.sourceLayout === 'inline' ? 'inline' : 'block',
       },
     }));
+  }
+
+  // CriticMarkup — inverse of the parse-side handlers above. Substitution
+  // re-fusion happens in the to-markdown criticDel/criticAdd handlers off
+  // the `sub` flag + sibling adjacency, so only `sub` needs to survive here.
+  if (m.criticAdd) {
+    markHandlers.criticAdd = fromPmMark('criticAdd', (mark: PmMark) => ({
+      data: { sub: mark.attrs.sub === true },
+    }));
+  }
+  if (m.criticDel) {
+    markHandlers.criticDel = fromPmMark('criticDel', (mark: PmMark) => ({
+      data: { sub: mark.attrs.sub === true },
+    }));
+  }
+  if (m.criticHighlight) {
+    markHandlers.criticHighlight = fromPmMark('criticHighlight');
+  }
+  if (n.criticComment) {
+    nodeHandlers.criticComment = (pmNode: PmNode) =>
+      ({
+        type: 'criticComment' as const,
+        value: String(pmNode.attrs.text ?? ''),
+      }) as unknown as MdastNodes;
   }
 
   if (n.footnoteReference) {

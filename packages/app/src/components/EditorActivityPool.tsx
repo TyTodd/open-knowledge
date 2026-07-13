@@ -11,9 +11,11 @@
  * providers (≈5-10MB each) for fast Suspense-gated remount on revisit.
  *
  * `TiptapEditor` stays on the initial path; `SourceEditor` is lazy-loaded the
- * first time a doc actually enters source mode. Large docs additionally defer
+ * first time a doc actually enters source mode, and the read-only
+ * `CleanSourceView` (mode `source-clean`, CriticMarkup-stripped projection)
+ * the first time that mode is visited. Large docs additionally defer
  * the non-active editor until that mode is first visited. After the initial
- * visits, the doc keeps both editors mounted behind hidden-mode wrappers so
+ * visits, the doc keeps its editors mounted behind hidden-mode wrappers so
  * subsequent mode swaps stay CSS-only for that Activity.
  *
  * ERROR + SUSPENSE SCOPING (per-Activity, not global).
@@ -53,6 +55,7 @@ import { isSystemDoc } from '@/editor/is-system-doc';
 import { clearMountId, getMountId, setMountId } from '@/editor/mount-id-registry';
 import type { ServerRestartRecoveryState } from '@/editor/provider-pool';
 import { TiptapEditor } from '@/editor/TiptapEditor';
+import type { EditorModeValue } from '@/editor/use-editor-mode';
 import { useLifecycleStatus } from '@/hooks/use-lifecycle-status';
 import { parseProjectSkillContentDocName } from '@/lib/managed-artifact-doc-name';
 import { mark, ProfilerBoundary } from '@/lib/perf';
@@ -228,9 +231,24 @@ const LazySourceEditor = lazy(async () => {
   return { default: mod.SourceEditor };
 });
 
+// Read-only clean-source projection (mode `source-clean`). Lazy for the same
+// reason as SourceEditor: keeps CodeMirror + the core strip pipeline out of
+// the eager editor bundle until the mode is first visited.
+const LazyCleanSourceView = lazy(async () => ({
+  default: (await import('@/editor/CleanSourceView')).CleanSourceView,
+}));
+
 interface EditorActivityPoolProps {
   activeDocName: string;
-  isSourceMode: boolean;
+  /**
+   * Three-state editor mode (`wysiwyg` / `source` / `source-clean`). The
+   * pool derives each surface's visibility from this: WYSIWYG is visible
+   * only in `wysiwyg`, the yCollab source editor only in `source`, and the
+   * read-only clean projection only in `source-clean`. Non-visible surfaces
+   * stay mounted behind `.ok-mode-hidden` once first visited (CSS-only
+   * swaps thereafter — precedent #18(b)).
+   */
+  editorMode: EditorModeValue;
   editorPlaceholder?: string;
   /**
    * Forwarded to each per-Activity `DocumentErrorBoundary` so the
@@ -343,7 +361,7 @@ export function EditorActivityPool(props: EditorActivityPoolProps) {
 
 function EditorActivityPoolInner({
   activeDocName,
-  isSourceMode,
+  editorMode,
   editorPlaceholder,
   previousDocName,
   onNavigateBack,
@@ -428,7 +446,7 @@ function EditorActivityPoolInner({
           key={entry.docName}
           entry={entry}
           isActive={entry.docName === activeDocName}
-          isSourceMode={isSourceMode}
+          editorMode={editorMode}
           editorPlaceholder={editorPlaceholder}
           isNewDoc={
             !loading &&
@@ -449,7 +467,7 @@ function EditorActivityPoolInner({
 interface ActivityEntryProps {
   entry: PoolEntrySnapshot;
   isActive: boolean;
-  isSourceMode: boolean;
+  editorMode: EditorModeValue;
   editorPlaceholder?: string;
   isNewDoc: boolean;
   previousDocName?: string;
@@ -693,6 +711,43 @@ function SourceEditorSlot({
   );
 }
 
+/**
+ * Read-only clean-source projection slot — mounted the same way the source
+ * editor is display-swapped: lazily on the FIRST `source-clean` visit for
+ * this doc, then kept mounted behind `.ok-mode-hidden` so subsequent mode
+ * flips stay CSS-only. No editor-cache pooling: the view is a derived
+ * projection with no selection/undo/binding state worth preserving (see
+ * CleanSourceView.tsx).
+ */
+function CleanSourceSlot({
+  entry,
+  isActive,
+  isCleanMode,
+}: {
+  entry: PoolEntrySnapshot;
+  isActive: boolean;
+  isCleanMode: boolean;
+}) {
+  const cleanModeRequested = isActive && isCleanMode;
+  const [hasLoadedCleanView, setHasLoadedCleanView] = useState(cleanModeRequested);
+
+  useEffect(() => {
+    if (cleanModeRequested) {
+      setHasLoadedCleanView(true);
+    }
+  }, [cleanModeRequested]);
+
+  if (!hasLoadedCleanView && !cleanModeRequested) {
+    return null;
+  }
+
+  return (
+    <Suspense fallback={<EditorSkeleton />}>
+      <LazyCleanSourceView ytext={entry.provider.document.getText('source')} />
+    </Suspense>
+  );
+}
+
 function ServerRestartRecoveryPanel({ view }: { view: ServerRestartRecoveryView }) {
   const isFailed = view.kind === 'failed';
   return (
@@ -738,7 +793,7 @@ function WarmContentFallback({ html }: { html: string }) {
 function ActivityEntry({
   entry,
   isActive,
-  isSourceMode,
+  editorMode,
   editorPlaceholder,
   isNewDoc,
   previousDocName,
@@ -747,6 +802,14 @@ function ActivityEntry({
   serverRestartRecovery,
 }: ActivityEntryProps) {
   const recoveryView = getServerRestartRecoveryView(entry.docName, serverRestartRecovery);
+  // Per-surface visibility, derived once. The defer-mount gate below keeps
+  // its historical binary shape (`isSourceMode` = the yCollab source editor
+  // is the active surface); `source-clean` deliberately does NOT count as a
+  // source visit — the clean view is its own lightweight slot outside the
+  // gate, and treating it as `source` would defer-mount the (expensive)
+  // yCollab editor for a mode that never shows it.
+  const isSourceMode = editorMode === 'source';
+  const isCleanMode = editorMode === 'source-clean';
 
   // When the doc's `lifecycle.status === 'conflict'`, swap the editor
   // children for `<DiffViewBoundary>` inside the same DocumentBoundary
@@ -1037,7 +1100,7 @@ function ActivityEntry({
                         frontmatter, and they have no cover/icon. Regular docs get
                         PageHeader (decorative cover+icon, null when unset) +
                         PropertyPanel (frontmatter table, null when empty). */}
-                      {!isSourceMode &&
+                      {editorMode === 'wysiwyg' &&
                         (isManagedArtifactDocName(entry.docName) ||
                         parseProjectSkillContentDocName(entry.docName) ? (
                           <Suspense fallback={null}>
@@ -1063,8 +1126,23 @@ function ActivityEntry({
                             />
                           </div>
                         ) : null}
+                        <div className={isCleanMode ? 'h-full' : 'ok-mode-hidden h-full'}>
+                          {/* Read-only clean projection (`source-clean`). The
+                              slot self-gates to null until the mode's first
+                              visit, so the always-rendered wrapper div costs
+                              nothing for docs that never enter the mode. */}
+                          <CleanSourceSlot
+                            entry={entry}
+                            isActive={isActive}
+                            isCleanMode={isCleanMode}
+                          />
+                        </div>
                         {gate.renderVisual ? (
-                          <div className={isSourceMode ? 'ok-mode-hidden h-full' : 'h-full'}>
+                          <div
+                            className={
+                              editorMode === 'wysiwyg' ? 'h-full' : 'ok-mode-hidden h-full'
+                            }
+                          >
                             <TiptapEditor
                               // The isNewDoc segment forces TipTap remount on the draft → saved
                               // transition (the flip changes the page list's membership of this
@@ -1079,7 +1157,10 @@ function ActivityEntry({
                               key={`${entry.docName}-${String(isNewDoc)}-${entry.poolEventId}`}
                               provider={entry.provider}
                               placeholder={editorPlaceholder}
-                              isSourceMode={isSourceMode}
+                              // "Some non-WYSIWYG surface is on top" — drives
+                              // presence mode + suggestion-popup gating, so the
+                              // read-only clean view counts as source here.
+                              isSourceMode={editorMode !== 'wysiwyg'}
                               // Per-Activity exclusive portal target — see the
                               // `portalTarget` useState declaration for
                               // the bleed-prevention rationale. The target's

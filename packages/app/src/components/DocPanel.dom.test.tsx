@@ -51,10 +51,13 @@ mock.module('@/components/LinksPanel', () => ({
 mock.module('@/components/TimelinePanel', () => ({
   TimelineContent: () => <div data-testid="timeline-panel" />,
 }));
+mock.module('@/components/CriticCommentsPanel', () => ({
+  CriticCommentsPanel: () => <div data-testid="comments-panel" />,
+}));
 
 const { DocPanel } = await import('./DocPanel');
 
-function renderPanel(activeTab: 'outline' | 'links' | 'graph' | 'timeline') {
+function renderPanel(activeTab: 'outline' | 'links' | 'graph' | 'timeline' | 'comments') {
   return render(
     <TooltipProvider>
       <DocPanel
@@ -74,11 +77,17 @@ afterEach(() => {
 });
 
 describe('DocPanel — single-file tab gating', () => {
-  test('project mode renders the full tab strip (outline + links + graph + timeline)', () => {
+  test('project mode renders the full tab strip (outline + links + graph + timeline + comments)', () => {
     singleFileValue = false;
     renderPanel('outline');
-    expect(screen.getAllByRole('tab')).toHaveLength(4);
+    expect(screen.getAllByRole('tab')).toHaveLength(5);
     expect(screen.getByTestId('outline-panel')).toBeTruthy();
+  });
+
+  test('the comments tab renders the CriticCommentsPanel', () => {
+    singleFileValue = false;
+    renderPanel('comments');
+    expect(screen.getByTestId('comments-panel')).toBeTruthy();
   });
 
   test('single-file mode drops the tab strip and shows only the Outline', () => {

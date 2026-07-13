@@ -8,6 +8,7 @@ import type { EditorModeValue } from '@/editor/use-editor-mode.ts';
 import { formatShortcut, formatShortcutLabel } from '@/lib/keyboard-shortcuts';
 import { parseProjectSkillContentDocName } from '@/lib/managed-artifact-doc-name';
 import { cn } from '@/lib/utils';
+import { CriticReviewBadge } from './CriticReviewBadge';
 import { EditorBreadcrumb } from './EditorBreadcrumb';
 import { EditorModeToggle } from './EditorModeToggle';
 import { NotInSidebarIndicator } from './NotInSidebarIndicator';
@@ -21,7 +22,8 @@ const SkillEditorActions = lazy(async () => ({
 
 interface EditorToolbarProps {
   activeDocName: string | null;
-  isSourceMode: boolean;
+  /** Three-state editor mode driving the Rendered / Source / Clean toggle. */
+  editorMode: EditorModeValue;
   sourceDisabled: boolean;
   onModeChange: (mode: EditorModeValue) => void;
   showAddPropertyButton: boolean;
@@ -37,7 +39,7 @@ interface EditorToolbarProps {
 
 export function EditorToolbar({
   activeDocName,
-  isSourceMode,
+  editorMode,
   sourceDisabled,
   onModeChange,
   showAddPropertyButton,
@@ -98,7 +100,7 @@ export function EditorToolbar({
           </div>
           <div className="pointer-events-auto flex justify-center">
             <EditorModeToggle
-              isSourceMode={isSourceMode}
+              mode={editorMode}
               onModeChange={onModeChange}
               sourceDisabled={sourceDisabled}
             />
@@ -129,6 +131,13 @@ export function EditorToolbar({
             <SkillEditorActions scope={activeSkill.scope} name={activeSkill.name} />
           </Suspense>
         ) : null}
+        {/* Comment-on-selection lives in the WYSIWYG bubble menu
+            (CriticCommentBubbleButton), not here — per user feedback the
+            affordance belongs in the menu that appears over the selection. */}
+        {/* Self-gating: renders only when the active doc carries CriticMarkup
+            runs awaiting review (suggestions / comments in the doc itself). */}
+        <CriticReviewBadge docName={activeDocName} />
+
         {showAddPropertyButton && (
           // PropertyPanel only mounts in WYSIWYG mode (gated in
           // EditorActivityPool). Hiding the button in source mode prevents

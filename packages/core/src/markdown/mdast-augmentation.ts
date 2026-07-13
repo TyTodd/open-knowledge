@@ -12,6 +12,10 @@ export const PROMOTED_MDAST_TYPES = [
   'commentBlock',
   'footnoteReference',
   'footnoteDefinition',
+  'criticAdd',
+  'criticDel',
+  'criticHighlight',
+  'criticComment',
 ] as const;
 
 export type PromotedMdastType = (typeof PROMOTED_MDAST_TYPES)[number];
@@ -90,6 +94,59 @@ export interface MarkMdast {
   // biome-ignore lint/suspicious/noExplicitAny: see RootContentMap note above
   children: Array<any>;
   data?: { sourceRaw?: string; [key: string]: unknown };
+  position?: Position;
+}
+
+/**
+ * Parse-time fidelity data shared by the CriticMarkup container nodes
+ * (`criticAdd` / `criticDel` / `criticHighlight`). `sub` survives the PM
+ * round-trip (as a mark attr); the `critic*` fields are promoter-local —
+ * consumed by `stripCriticMarkup` within the same parse and never
+ * reconstructed from PM.
+ */
+export interface CriticSpanData {
+  /** True when the node is one half of a `{~~old~>new~~}` substitution. */
+  sub?: boolean;
+  /** Raw content bytes between the tag delimiters (promoter-local). */
+  criticContent?: string;
+  /** On the criticDel half of a substitution: the raw new-side bytes (promoter-local). */
+  criticSubNew?: string;
+  /** On the criticAdd half of a substitution: bytes covered by the del half (promoter-local). */
+  criticSubConsumed?: boolean;
+  /** True when the tag was a whole block (mdxFlowExpression) (promoter-local). */
+  criticFlow?: boolean;
+  [key: string]: unknown;
+}
+
+export interface CriticAddMdast {
+  type: 'criticAdd';
+  // biome-ignore lint/suspicious/noExplicitAny: see RootContentMap note above
+  children: Array<any>;
+  data?: CriticSpanData;
+  position?: Position;
+}
+
+export interface CriticDelMdast {
+  type: 'criticDel';
+  // biome-ignore lint/suspicious/noExplicitAny: see RootContentMap note above
+  children: Array<any>;
+  data?: CriticSpanData;
+  position?: Position;
+}
+
+export interface CriticHighlightMdast {
+  type: 'criticHighlight';
+  // biome-ignore lint/suspicious/noExplicitAny: see RootContentMap note above
+  children: Array<any>;
+  data?: CriticSpanData;
+  position?: Position;
+}
+
+export interface CriticCommentMdast {
+  type: 'criticComment';
+  /** Raw comment bytes between `{>>` and `<<}` — kept verbatim. */
+  value: string;
+  data?: { criticFlow?: boolean; [key: string]: unknown };
   position?: Position;
 }
 
@@ -199,6 +256,10 @@ declare module 'mdast' {
     tag: TagMdast;
     comment: CommentMdast;
     commentBlock: CommentBlockMdast;
+    criticAdd: CriticAddMdast;
+    criticDel: CriticDelMdast;
+    criticHighlight: CriticHighlightMdast;
+    criticComment: CriticCommentMdast;
   }
 }
 

@@ -41,6 +41,10 @@ export const KNOWN_MDAST_TYPES: ReadonlySet<string> = new Set([
   'mark',
   'comment',
   'commentBlock',
+  'criticAdd',
+  'criticDel',
+  'criticHighlight',
+  'criticComment',
   'rawMdxFallbackMdast',
 ]);
 

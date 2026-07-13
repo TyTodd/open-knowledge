@@ -24,6 +24,8 @@ import { BlockMover } from './block-mover';
 import { BridgeIdPlugin } from './bridge-id-plugin';
 import { chunkWrapperDecorationPlugin } from './chunk-wrapper-decoration';
 import { CodeBlockFidelity } from './code-block';
+import { CriticComment } from './critic-comment-view';
+import { CriticReview } from './critic-review';
 import { BlockDragHandle } from './drag-handle';
 import { FootnoteAnchorScroll } from './footnote-anchor-scroll';
 import { FormattingShortcuts } from './formatting-shortcuts';
@@ -66,6 +68,12 @@ export const sharedExtensions = [
     if (ext.name === 'mathInline') return MathInline;
     if (ext.name === 'tag') return Tag;
     if (ext.name === 'codeBlock') return CodeBlockFidelity;
+    // criticComment atom → invisible zero-width NodeView (comment text stays
+    // in the `text` attr and surfaces in the doc panel's Comments tab; the
+    // doc shows only the paired highlight). The three critic MARKS
+    // (criticAdd/criticDel/criticHighlight) flow through from core unchanged
+    // — they style via the data-critic-* hooks in globals.css.
+    if (ext.name === 'criticComment') return CriticComment;
     return ext;
   }),
   SlashCommand.configure({
@@ -170,4 +178,8 @@ export const sharedExtensions = [
       return [chunkWrapperDecorationPlugin()];
     },
   }),
+  // CriticMarkup review UX: inline ✓/✗ controls per critic run, plus the
+  // read-only-red filterTransaction guard. Accept/reject are LOCAL PM
+  // transactions (Yjs-synced, natively undoable) — see critic-review.ts.
+  CriticReview,
 ];

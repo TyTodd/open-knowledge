@@ -12,6 +12,9 @@ declare module 'mdast-util-to-markdown' {
     commentBlock: 'commentBlock';
     strikethrough: 'strikethrough';
     okAtxHeading: 'okAtxHeading';
+    criticAdd: 'criticAdd';
+    criticDel: 'criticDel';
+    criticHighlight: 'criticHighlight';
   }
 }
 
@@ -648,6 +651,69 @@ export const toMarkdownHandlers = {
     return `%%\n\n${inner}\n\n%%`;
   },
 
+  // ── CriticMarkup ({++ ++} / {-- --} / {~~ ~> ~~} / {== ==} / {>> <<}) ──
+  //
+  // Content is emitted via containerPhrasing (real inline markdown under the
+  // tag). The `{~~old~>new~~}` byte form is re-fused from the adjacent
+  // criticDel(sub) + criticAdd(sub) pair: the del handler serializes BOTH
+  // sides when its immediate next sibling is the paired add, and the add
+  // handler yields '' when its immediate previous sibling is the paired del.
+  // A sub half orphaned by user edits (pair broken) naturally falls out as
+  // plain `{--old--}` / `{++new++}` — the intended degradation.
+
+  criticAdd(node, parent, state, info) {
+    if (node.data?.sub === true && parent) {
+      const siblings = parent.children as Nodes[];
+      const idx = siblings.indexOf(node as Nodes);
+      const prev = idx > 0 ? siblings[idx - 1] : undefined;
+      if (prev?.type === 'criticDel' && prev.data?.sub === true) {
+        return ''; // consumed by the paired criticDel's substitution emit
+      }
+    }
+    return serializeCriticSpan(node as Parents, state, info, 'criticAdd', '{++', '++}');
+  },
+
+  criticDel(node, parent, state, info) {
+    let pairedAdd: Extract<Nodes, { type: 'criticAdd' }> | undefined;
+    if (node.data?.sub === true && parent) {
+      const siblings = parent.children as Nodes[];
+      const idx = siblings.indexOf(node as Nodes);
+      const next = idx >= 0 ? siblings[idx + 1] : undefined;
+      if (next?.type === 'criticAdd' && next.data?.sub === true) {
+        pairedAdd = next;
+      }
+    }
+    if (!pairedAdd) {
+      return serializeCriticSpan(node as Parents, state, info, 'criticDel', '{--', '--}');
+    }
+    const tracker = state.createTracker(info);
+    const exit = state.enter('criticDel');
+    let value = tracker.move('{~~');
+    value += state.containerPhrasing(node as Parents, {
+      before: value,
+      after: '~>',
+      ...tracker.current(),
+    });
+    value += tracker.move('~>');
+    value += state.containerPhrasing(pairedAdd as unknown as Parents, {
+      before: value,
+      after: '~~}',
+      ...tracker.current(),
+    });
+    value += tracker.move('~~}');
+    exit();
+    return value;
+  },
+
+  criticHighlight(node, _parent, state, info) {
+    return serializeCriticSpan(node as Parents, state, info, 'criticHighlight', '{==', '==}');
+  },
+
+  criticComment(node) {
+    // Comment text is verbatim bytes (reviewer note, never markdown-escaped).
+    return `{>>${node.value ?? ''}<<}`;
+  },
+
   mdxJsxTextElement(node) {
     const raw = node.data?.sourceRaw;
     if (typeof raw === 'string') return raw;
@@ -682,6 +748,32 @@ export const toMarkdownHandlers = {
     });
   },
 } satisfies Partial<MdastToMarkdownHandlers>;
+
+/**
+ * Emit one CriticMarkup span construct: `open + phrasing(children) + close`.
+ * No attention/flanking encoding — critic delimiters are not attention runs,
+ * plain concatenation is the byte-faithful form.
+ */
+function serializeCriticSpan(
+  node: Parents,
+  state: State,
+  info: Info,
+  constructName: 'criticAdd' | 'criticDel' | 'criticHighlight',
+  open: string,
+  close: string,
+): string {
+  const tracker = state.createTracker(info);
+  const exit = state.enter(constructName);
+  let value = tracker.move(open);
+  value += state.containerPhrasing(node, {
+    before: value,
+    after: close,
+    ...tracker.current(),
+  });
+  value += tracker.move(close);
+  exit();
+  return value;
+}
 
 function serializeMdxJsxAttrs(attrs: Array<MdxJsxAttribute | MdxJsxExpressionAttribute>): string {
   const parts: string[] = [];

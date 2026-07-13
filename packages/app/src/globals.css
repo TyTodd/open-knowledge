@@ -1115,6 +1115,158 @@
   box-shadow: 0 0 0 1px color-mix(in oklab, var(--primary) 55%, transparent);
 }
 
+/* ----------------------------------------------------------------------
+ * CriticMarkup review — `{++add++}` / `{--del--}` / `{~~old~>new~~}` /
+ * `{==hl==}` / `{>>comment<<}` rendered as REAL doc content via the schema
+ * marks/atom in core's critic-marks.ts. Styling hangs off the schema's
+ * `data-critic-*` hooks (no decoration classes needed for the ranges);
+ * `.ok-critic-controls` is the per-run ✓/✗ widget row from
+ * editor/extensions/critic-review.ts and `.critic-comment` the invisible
+ * atom NodeView from critic-comment-view.ts. Palette carried over from the
+ * retired sidecar suggestion rules (green ins / red del / amber highlight);
+ * `.dark` overrides follow the same convention.
+ * ---------------------------------------------------------------------- */
+.ProseMirror [data-critic-add] {
+  border-radius: 0.15rem;
+  background-color: color-mix(in oklab, oklch(55% 0.16 145) 14%, transparent);
+  color: oklch(42% 0.12 145);
+}
+
+.ProseMirror [data-critic-del] {
+  border-radius: 0.15rem;
+  background-color: color-mix(in oklab, oklch(55% 0.15 25) 14%, transparent);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in oklab, oklch(55% 0.15 25) 65%, transparent);
+}
+
+.ProseMirror [data-critic-highlight] {
+  border-radius: 0.15rem;
+  background-color: color-mix(in oklab, oklch(80% 0.14 85) 35%, transparent);
+  /* Highlights are comment anchors — clicking one navigates the doc panel
+   * to the Comments tab (CriticCommentLayer delegation). */
+  cursor: pointer;
+}
+
+/* Sidebar→doc jump feedback — CriticCommentsPanel flashes the clicked
+ * card's anchor range (the inverse of the doc→sidebar click). */
+@keyframes ok-critic-flash {
+  0%,
+  60% {
+    box-shadow: 0 0 0 2px color-mix(in oklab, var(--primary) 55%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 2px transparent;
+  }
+}
+
+.ProseMirror .ok-critic-flash {
+  animation: ok-critic-flash 1.2s ease-out;
+}
+
+/* Substitution halves read as ONE contiguous chip: square off the inner
+ * corners where the red (old) half meets the green (new) half. */
+.ProseMirror [data-critic-del][data-critic-sub] {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.ProseMirror [data-critic-add][data-critic-sub] {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+/* Comment atom — INVISIBLE zero-width inline anchor. The text lives in the
+ * attr and surfaces in the doc panel's Comments tab; the doc shows only the
+ * paired highlight styling. */
+.ProseMirror .critic-comment {
+  display: inline-block;
+  width: 0;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  vertical-align: baseline;
+}
+
+/* Inline ✓/✗ review controls — one row per critic run, sharing the text
+ * line (widget decoration, side 1). */
+.ok-critic-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  vertical-align: baseline;
+  margin-left: 0.1rem;
+}
+
+.ok-critic-accept,
+.ok-critic-reject {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 1.05rem;
+  height: 1.05rem;
+  border-radius: 9999px;
+  border: none;
+  padding: 0;
+  background: transparent;
+  font-size: 0.7rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ok-critic-accept {
+  color: oklch(42% 0.12 145);
+}
+
+.ok-critic-accept:hover:not(:disabled) {
+  background-color: color-mix(in oklab, oklch(55% 0.16 145) 20%, transparent);
+}
+
+.ok-critic-reject {
+  color: oklch(50% 0.15 25);
+}
+
+.ok-critic-reject:hover:not(:disabled) {
+  background-color: color-mix(in oklab, oklch(55% 0.15 25) 18%, transparent);
+}
+
+.ok-critic-accept:disabled,
+.ok-critic-reject:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.dark .ProseMirror [data-critic-add] {
+  background-color: color-mix(in oklab, oklch(75% 0.16 145) 16%, transparent);
+  color: oklch(80% 0.14 145);
+}
+
+.dark .ProseMirror [data-critic-del] {
+  background-color: color-mix(in oklab, oklch(72% 0.18 25) 18%, transparent);
+  text-decoration-color: color-mix(in oklab, oklch(72% 0.18 25) 75%, transparent);
+}
+
+.dark .ProseMirror [data-critic-highlight] {
+  background-color: color-mix(in oklab, oklch(70% 0.12 85) 28%, transparent);
+}
+
+.dark .ok-critic-accept {
+  color: oklch(80% 0.14 145);
+}
+
+.dark .ok-critic-accept:hover:not(:disabled) {
+  background-color: color-mix(in oklab, oklch(75% 0.16 145) 22%, transparent);
+}
+
+.dark .ok-critic-reject {
+  color: oklch(72% 0.18 25);
+}
+
+.dark .ok-critic-reject:hover:not(:disabled) {
+  background-color: color-mix(in oklab, oklch(72% 0.18 25) 20%, transparent);
+}
+
 .ProseMirror h1,
 .ProseMirror h2,
 .ProseMirror h3 {

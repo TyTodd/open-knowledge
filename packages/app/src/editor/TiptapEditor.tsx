@@ -15,6 +15,7 @@ import { EditorContent } from '@tiptap/react';
 import { initProseMirrorDoc, yCursorPlugin, ySyncPluginKey } from '@tiptap/y-tiptap';
 import { type FC, use, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { CriticCommentLayer } from '@/components/editor/CriticCommentLayer';
 import { SelectionAnnouncer } from '@/components/editor/SelectionAnnouncer';
 import { clearRenameSnapshot, parkTiptapEditor, peekRenameSnapshot } from './editor-cache';
 import { InteractionLayerView } from './interaction-layer';
@@ -1445,6 +1446,14 @@ const TiptapEditorChrome: FC<TiptapEditorChromeProps> = ({
        * stack above editor content (z-index handled in CSS).
        */}
       <InteractionLayerView store={getInteractionLayer(editor).store} />
+      {/*
+       * CriticCommentLayer — click delegation on `[data-critic-highlight]`
+       * ranges (and `[data-critic-comment]` atoms): clicking a comment
+       * anchor opens the doc panel's Comments tab and focuses the matching
+       * card. Renders no DOM of its own. Stays OUTSIDE the EditorContent
+       * portal for the same vacuum reason as its siblings.
+       */}
+      <CriticCommentLayer editor={editor} isSourceMode={isSourceMode} />
     </div>
   );
 };

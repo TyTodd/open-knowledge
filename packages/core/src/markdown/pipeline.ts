@@ -20,6 +20,7 @@ import { protectFromMdx, restoreFromMdx } from './autolink-void-html-guard.ts';
 import { encodeBackslashEscapes, restoreBackslashEscapesPlugin } from './backslash-escape-guard.ts';
 import { calloutTransformerPlugin, REMARK_GITHUB_ALERTS_OPTIONS } from './callout-transformer.ts';
 import { commentPromoterPlugin } from './comment-promoter.ts';
+import { criticMarkupPromoterPlugin } from './critic-markup-promoter.ts';
 import { dedentBlockJsxClose } from './dedent-block-jsx-close.ts';
 import { detailsAccordionPromoterPlugin } from './details-accordion-promoter.ts';
 import { encodeEntityRefs, restoreEntityRefsPlugin } from './entity-ref-guard.ts';
@@ -91,6 +92,9 @@ export const ACTIVE_MDAST_PLUGINS = [
   { name: 'mermaid-promoter', plugin: mermaidPromoterPlugin },
   { name: 'comment-promoter', plugin: commentPromoterPlugin },
   { name: 'merged-post-parse-walker', plugin: mergedPostParseWalkerPlugin },
+  // MUST run after merged-post-parse-walker: it consumes the byte-exact
+  // `data.sourceRaw` that position-slice stamps on mdx expression nodes.
+  { name: 'critic-markup-promoter', plugin: criticMarkupPromoterPlugin },
   { name: 'ensure-non-empty-doc', plugin: () => ensureNonEmptyDoc },
 ] as const;
 

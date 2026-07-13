@@ -6,6 +6,7 @@ import { builtInComponents } from '../registry/built-ins.ts';
 import type { CompatMeta } from '../registry/types.ts';
 import { wikiLinkHref } from '../utils/slug.ts';
 import type {
+  CriticCommentMdast,
   MarkMdast,
   PromotedMdastType,
   RawMdxFallbackMdast,
@@ -310,6 +311,56 @@ const footnoteDefinitionHandler: Handler = (state, node) => {
   return state.applyData(node, result);
 };
 
+// ── CriticMarkup — static HTML rendering of pending review state ─────
+// Semantic elements (<ins>/<del>/<mark>) with critic-* classes; the comment
+// renders as an empty marker span carrying its text in a data attribute so
+// reviewer notes never appear as prose in exported HTML.
+
+const criticAddHandler: Handler = (state, node) => {
+  const result: Element = {
+    type: 'element',
+    tagName: 'ins',
+    properties: { className: ['critic-add'] },
+    children: state.all(node as MarkMdast) as ElementContent[],
+  };
+  state.patch(node, result);
+  return state.applyData(node, result);
+};
+
+const criticDelHandler: Handler = (state, node) => {
+  const result: Element = {
+    type: 'element',
+    tagName: 'del',
+    properties: { className: ['critic-del'] },
+    children: state.all(node as MarkMdast) as ElementContent[],
+  };
+  state.patch(node, result);
+  return state.applyData(node, result);
+};
+
+const criticHighlightHandler: Handler = (state, node) => {
+  const result: Element = {
+    type: 'element',
+    tagName: 'mark',
+    properties: { className: ['critic-highlight'] },
+    children: state.all(node as MarkMdast) as ElementContent[],
+  };
+  state.patch(node, result);
+  return state.applyData(node, result);
+};
+
+const criticCommentHandler: Handler = (state, node) => {
+  const comment = node as CriticCommentMdast;
+  const result: Element = {
+    type: 'element',
+    tagName: 'span',
+    properties: { className: ['critic-comment'], dataCriticComment: comment.value },
+    children: [],
+  };
+  state.patch(node, result);
+  return state.applyData(node, result);
+};
+
 const promotedHandlers: Record<PromotedMdastType, Handler> = {
   wikiLink: wikiLinkHandler,
   wikiLinkEmbed: wikiLinkEmbedHandler,
@@ -322,6 +373,10 @@ const promotedHandlers: Record<PromotedMdastType, Handler> = {
   commentBlock: commentBlockHandler,
   footnoteReference: footnoteReferenceHandler,
   footnoteDefinition: footnoteDefinitionHandler,
+  criticAdd: criticAddHandler,
+  criticDel: criticDelHandler,
+  criticHighlight: criticHighlightHandler,
+  criticComment: criticCommentHandler,
 };
 
 export const customNodeHandlers: Handlers = promotedHandlers;

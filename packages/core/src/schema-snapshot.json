@@ -492,9 +492,49 @@
       "group": "block",
       "inline": false,
       "atom": false
+    },
+    "criticComment": {
+      "attrs": {
+        "text": {
+          "hasDefault": true
+        }
+      },
+      "content": "",
+      "group": "inline",
+      "inline": true,
+      "atom": true
     }
   },
   "marks": {
+    "criticAdd": {
+      "attrs": {
+        "sub": {
+          "hasDefault": true
+        }
+      },
+      "excludes": "",
+      "group": "",
+      "inclusive": true,
+      "spanning": true
+    },
+    "criticDel": {
+      "attrs": {
+        "sub": {
+          "hasDefault": true
+        }
+      },
+      "excludes": "",
+      "group": "",
+      "inclusive": false,
+      "spanning": true
+    },
+    "criticHighlight": {
+      "attrs": {},
+      "excludes": "",
+      "group": "",
+      "inclusive": false,
+      "spanning": true
+    },
     "code": {
       "attrs": {
         "sourceFenceChar": {
@@ -669,6 +709,10 @@
     "comment",
     "commentBlock",
     "footnoteReference",
-    "footnoteDefinition"
+    "footnoteDefinition",
+    "criticAdd",
+    "criticDel",
+    "criticHighlight",
+    "criticComment"
   ]
 }

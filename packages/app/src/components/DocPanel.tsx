@@ -1,7 +1,8 @@
 import { t } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { Clock, Link2, ListTree, Network } from 'lucide-react';
+import { Clock, Link2, ListTree, MessageSquare, Network } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
+import { CriticCommentsPanel } from '@/components/CriticCommentsPanel';
 import type { DiffLayout } from '@/components/DiffView';
 import { LinksPanel } from '@/components/LinksPanel';
 import { OutlinePanel } from '@/components/OutlinePanel';
@@ -10,13 +11,14 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useSingleFileMode } from '@/lib/single-file-mode';
 
-export type PanelTab = 'outline' | 'links' | 'graph' | 'timeline';
+export type PanelTab = 'outline' | 'links' | 'graph' | 'timeline' | 'comments';
 
 export const TABS: { id: PanelTab; icon: typeof ListTree }[] = [
   { id: 'outline', icon: ListTree },
   { id: 'links', icon: Link2 },
   { id: 'graph', icon: Network },
   { id: 'timeline', icon: Clock },
+  { id: 'comments', icon: MessageSquare },
 ];
 
 /** Localized display label for a doc-panel tab. */
@@ -24,6 +26,7 @@ function tabLabel(id: PanelTab): string {
   if (id === 'outline') return t`Outline`;
   if (id === 'links') return t`Links`;
   if (id === 'graph') return t`Graph`;
+  if (id === 'comments') return t`Comments`;
   return t`Timeline`;
 }
 
@@ -158,6 +161,7 @@ export function DocPanel({
               onDiffLayoutChange={setDiffLayout}
             />
           )}
+          {effectiveTab === 'comments' && <CriticCommentsPanel docName={docName} />}
         </div>
       ) : (
         <div className="min-h-0 flex-1">

@@ -8,6 +8,7 @@ import { Separator } from '@/components/ui/separator';
 import { BlockTypeSelector } from './BlockTypeSelector';
 import { deriveEditorClipOptions } from './bubble-menu-clip';
 import { shouldShowBubbleMenu } from './bubble-menu-state';
+import { CriticCommentBubbleButton } from './CriticCommentBubbleButton';
 import { EditWithAiBubbleButton } from './EditWithAiBubbleButton';
 import { FileBubbleButtons, isFileNodeSelected } from './FileBubbleButtons';
 import { FootnoteBubbleButton } from './FootnoteBubbleButton';
@@ -136,6 +137,15 @@ export function BubbleMenuBar({
             shortcutEnabled={shortcutEnabled}
           />
           <FootnoteBubbleButton key={`${tooltipKey}-footnote`} editor={editor} />
+          {/* NO tooltipKey in this component's key: its compose card portals
+              to document.body and must survive the menu-hide remount bump
+              (opening the card blurs the editor, hiding the menu). The
+              rogue-tooltip fix is scoped inside via the tooltipKey prop. */}
+          <CriticCommentBubbleButton
+            editor={editor}
+            tooltipKey={tooltipKey}
+            composeEnabled={shortcutEnabled}
+          />
           <EditWithAiBubbleButton
             key={`${tooltipKey}-edit-ai`}
             editor={editor}

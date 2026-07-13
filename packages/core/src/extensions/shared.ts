@@ -10,6 +10,12 @@ import { CodeBlockFidelity } from './code-block-fidelity.ts';
 import { CodeMarkFidelity } from './code-mark-fidelity.ts';
 import { CommentBlock } from './comment-block.ts';
 import { CommentMark } from './comment-mark.ts';
+import {
+  CriticAddMark,
+  CriticCommentNode,
+  CriticDelMark,
+  CriticHighlightMark,
+} from './critic-marks.ts';
 import { DocFidelity } from './doc-fidelity.ts';
 import { EmphasisFidelity, StrongFidelity } from './emphasis-fidelity.ts';
 import { EscapeMark } from './escape-mark.ts';
@@ -170,4 +176,14 @@ export const sharedExtensions = [
   // corruption.
   FootnoteReference,
   FootnoteDefinition,
+  // CriticMarkup review syntax — `{++add++}` / `{--del--}` / `{~~old~>new~~}`
+  // / `{==highlight==}` marks plus the `{>>comment<<}` inline atom. Marks
+  // carry markdown-formatted content; substitutions are a criticDel+criticAdd
+  // pair with `sub: true` on both halves. Priority 701 (see critic-marks.ts)
+  // ranks them before Code so they serialize as the outermost construct;
+  // position in THIS array is not load-bearing.
+  CriticAddMark,
+  CriticDelMark,
+  CriticHighlightMark,
+  CriticCommentNode,
 ];

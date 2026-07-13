@@ -164,6 +164,35 @@ describe('sharedExtensions module graph', () => {
     }
   });
 
+  test('the four CriticMarkup constructs flow through core → app extension mapping', () => {
+    // Core appends CriticAddMark / CriticDelMark / CriticHighlightMark /
+    // CriticCommentNode to its sharedExtensions; the app layer maps that
+    // list (swapping NodeViews — criticComment gets the invisible NodeView).
+    // This pins that the mapping doesn't drop any of the four, and that the
+    // review extension rides along.
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const editor = new Editor({
+      element: container,
+      content: '<p>alpha</p>',
+      extensions: sharedExtensions,
+      editable: true,
+    });
+
+    try {
+      expect(editor.schema.marks.criticAdd).toBeTruthy();
+      expect(editor.schema.marks.criticDel).toBeTruthy();
+      expect(editor.schema.marks.criticHighlight).toBeTruthy();
+      expect(editor.schema.nodes.criticComment).toBeTruthy();
+      expect(editor.extensionManager.extensions.some((ext) => ext.name === 'criticReview')).toBe(
+        true,
+      );
+    } finally {
+      editor.destroy();
+      container.remove();
+    }
+  });
+
   test('advertised strikethrough shortcut toggles strike formatting', () => {
     const container = document.createElement('div');
     document.body.appendChild(container);

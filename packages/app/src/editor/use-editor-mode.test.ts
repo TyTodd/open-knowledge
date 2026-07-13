@@ -72,6 +72,10 @@ describe('isEditorModeValue — type guard', () => {
     expect(isEditorModeValue('source')).toBe(true);
   });
 
+  test("accepts 'source-clean' (read-only critic-stripped view)", () => {
+    expect(isEditorModeValue('source-clean')).toBe(true);
+  });
+
   test('rejects other strings (garbage value, case-mismatch, diff mode)', () => {
     expect(isEditorModeValue('garbage')).toBe(false);
     expect(isEditorModeValue('WYSIWYG')).toBe(false);
@@ -101,7 +105,7 @@ describe('isEditorModeValue — type guard', () => {
   });
 
   test('EDITOR_MODE_VALUES contains exactly the current mode set', () => {
-    expect([...EDITOR_MODE_VALUES].sort()).toEqual(['source', 'wysiwyg']);
+    expect([...EDITOR_MODE_VALUES].sort()).toEqual(['source', 'source-clean', 'wysiwyg']);
   });
 });
 
@@ -138,6 +142,20 @@ describe('readPersistedMode — localStorage read with validation', () => {
     const storage = storageWith('wysiwyg');
     expect(readPersistedMode(storage)).toBe('wysiwyg');
     expect(warnSpy).not.toHaveBeenCalled();
+  });
+
+  test("returns 'source-clean' when storage holds 'source-clean' (three-state round-trip)", () => {
+    const storage = storageWith('source-clean');
+    expect(readPersistedMode(storage)).toBe('source-clean');
+    expect(warnSpy).not.toHaveBeenCalled();
+  });
+
+  test("migration — a stored value outside the current mode set falls back to 'wysiwyg' with a warn", () => {
+    // e.g. a future build persisted a mode this build doesn't know, or an
+    // older experimental value ('clean') was left behind.
+    const storage = storageWith('clean');
+    expect(readPersistedMode(storage)).toBe('wysiwyg');
+    expect(warnSpy).toHaveBeenCalledTimes(1);
   });
 
   test("falls back to 'wysiwyg' when storage holds an invalid value (FR-8, manual tampering)", () => {
@@ -290,6 +308,13 @@ describe('persistMode — localStorage write with error swallow + warn logging',
     expect(storage.setItem).toHaveBeenCalledWith('ok-editor-mode-v1', 'wysiwyg');
   });
 
+  test("writes 'source-clean' to storage under the correct key", () => {
+    const storage = storageWith(null);
+    const ok = persistMode('source-clean', storage);
+    expect(ok).toBe(true);
+    expect(storage.setItem).toHaveBeenCalledWith('ok-editor-mode-v1', 'source-clean');
+  });
+
   test('returns false and logs warn when setItem throws (FR-7, privacy-mode / quota)', () => {
     const storage = storageThatThrowsOnSet();
     const ok = persistMode('source', storage);
@@ -326,6 +351,6 @@ describe('module exports — type-level shape', () => {
     // Type-only assertion: the `as const` produces `readonly [...]`; this line
     // compiles iff the constant keeps its tuple-literal shape.
     const values: readonly EditorModeValue[] = EDITOR_MODE_VALUES;
-    expect(values).toHaveLength(2);
+    expect(values).toHaveLength(3);
   });
 });

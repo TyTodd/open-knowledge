@@ -3,6 +3,7 @@
  *
  * Reads:     exec, search, history, links, skills, config, palette, preview_url, share_link
  * Writes:    write, edit, delete, move, checkpoint, restore_version
+ * Annotations: suggest, comment, annotations, resolve_suggestion, resolve_comment
  * Conflicts: conflicts, resolve_conflict
  * Workflow:  workflow (kind: ingest | research | consolidate | discover)
  *
@@ -38,7 +39,9 @@ import { createEnsureSingleFileSession } from '../../ensure-single-file-session.
 import type { AgentIdentity } from '../agent-identity.ts';
 import { getCurrentMcpLogger, type McpLogger } from '../logger.ts';
 import { createLoggedServer } from '../tool-logging.ts';
+import { register as registerAnnotations } from './annotations.ts';
 import { register as registerCheckpoint } from './checkpoint.ts';
+import { register as registerComment } from './comment.ts';
 import { register as registerConfig } from './config.ts';
 import { register as registerConflicts } from './conflicts.ts';
 import { register as registerDelete } from './delete.ts';
@@ -50,12 +53,15 @@ import { register as registerInstall } from './install.ts';
 import { register as registerLinks } from './links.ts';
 import { register as registerMove } from './move.ts';
 import { register as registerPalette } from './palette.ts';
+import { register as registerResolveComment } from './resolve-comment.ts';
 import { register as registerResolveConflict } from './resolve-conflict.ts';
+import { register as registerResolveSuggestion } from './resolve-suggestion.ts';
 import { register as registerRestoreVersion } from './restore-version.ts';
 import { register as registerSearch } from './search.ts';
 import { register as registerShareLink } from './share-link.ts';
 import type { ConfigOrResolver, ServerInstance, ServerUrlOrResolver } from './shared.ts';
 import { register as registerSkills } from './skills.ts';
+import { register as registerSuggest } from './suggest.ts';
 import { register as registerWorkflow } from './workflow.ts';
 import { register as registerWrite } from './write.ts';
 
@@ -182,6 +188,44 @@ export function registerAllTools(server: ServerInstance, opts: RegisterAllToolsO
     serverUrl: opts.serverUrl,
     config: opts.config,
     resolveCwd: named('install'),
+    identityRef: opts.identityRef,
+  });
+  // Annotations — the CriticMarkup review flow. Suggestions and comments
+  // live IN the markdown source as CriticMarkup tags (`{++add++}`,
+  // `{--del--}`, `{~~old~>new~~}`, `{>>comment<<}`, `{==highlight==}`):
+  // `suggest` + `comment` write tags through the existing `/api/agent-patch`
+  // / `/api/agent-write-md` machinery, `annotations` scans the on-disk
+  // source with the core grammar helpers (read-only), and
+  // `resolve_suggestion` / `resolve_comment` rewrite the located tag bytes
+  // through `/api/agent-patch` (`resolve_suggestion` carries
+  // `destructiveHint: true` — accept/reject rewrites document content).
+  registerSuggest(registrationServer, {
+    serverUrl: opts.serverUrl,
+    config: opts.config,
+    resolveCwd: named('suggest'),
+    identityRef: opts.identityRef,
+  });
+  registerComment(registrationServer, {
+    serverUrl: opts.serverUrl,
+    config: opts.config,
+    resolveCwd: named('comment'),
+    identityRef: opts.identityRef,
+  });
+  registerAnnotations(registrationServer, {
+    serverUrl: opts.serverUrl,
+    config: opts.config,
+    resolveCwd: named('annotations'),
+  });
+  registerResolveSuggestion(registrationServer, {
+    serverUrl: opts.serverUrl,
+    config: opts.config,
+    resolveCwd: named('resolve_suggestion'),
+    identityRef: opts.identityRef,
+  });
+  registerResolveComment(registrationServer, {
+    serverUrl: opts.serverUrl,
+    config: opts.config,
+    resolveCwd: named('resolve_comment'),
     identityRef: opts.identityRef,
   });
   registerHistory(registrationServer, {

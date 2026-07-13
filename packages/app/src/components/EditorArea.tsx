@@ -953,7 +953,7 @@ function EditorAreaInner({
               // short-circuits with skeleton/empty-state when `activeDocName`
               // itself is null, so we can assert non-null here.
               activeDocName={deferredActiveDocName ?? activeDocName}
-              isSourceMode={isSourceMode}
+              editorMode={editorMode}
               editorPlaceholder={editorPlaceholder}
               previousDocName={previousDocName ?? undefined}
               onNavigateBack={navigateBackToDoc}
@@ -1007,10 +1007,10 @@ function EditorAreaInner({
           {!isConflict && (
             <EditorToolbar
               activeDocName={activeDocName}
-              isSourceMode={isSourceMode}
+              editorMode={editorMode}
               sourceDisabled={sourceDisabled}
               onModeChange={onModeChange}
-              showAddPropertyButton={!isSourceMode}
+              showAddPropertyButton={editorMode === 'wysiwyg'}
               onAddProperty={openAddPropertyForm}
               isPanelCollapsed={isPanelCollapsed}
               onTogglePanel={togglePanel}

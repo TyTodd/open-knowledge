@@ -232,6 +232,12 @@ describe('MCP outputSchema strictness — auto-discovered registerTool sweep (no
     'edit',
     'write',
     'links',
+    // Annotations — suggestions + comments review flow.
+    'suggest',
+    'comment',
+    'annotations',
+    'resolve_suggestion',
+    'resolve_comment',
   ]);
 
   test('every registerTool registration declares `text` in its outputSchema', () => {

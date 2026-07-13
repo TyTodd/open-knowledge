@@ -1,4 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro';
+import { Eye } from 'lucide-react';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import type { EditorModeValue } from '@/editor/use-editor-mode';
@@ -6,19 +7,22 @@ import { Markdown } from './icons/markdown';
 import { Textbox } from './icons/textbox';
 
 interface EditorModeToggleProps {
-  isSourceMode: boolean;
+  mode: EditorModeValue;
   onModeChange: (mode: EditorModeValue) => void;
-  /** Disables the Markdown (source) option (e.g. doc editor when offline). */
+  /** Disables the Markdown (source) option (e.g. doc editor when offline).
+   *  The clean view stays enabled — it is read-only and derives locally from
+   *  the already-synced Y.Text, so no live connection is required. */
   sourceDisabled?: boolean;
 }
 
 /**
- * Visual ⇄ Markdown editor-mode toggle — the segmented control shared by the
- * document editor toolbar (`EditorToolbar`) and the skill editor, so both read
- * identically.
+ * Three-state editor-mode toggle — Rendered / Source / Clean. The segmented
+ * control shared by the document editor toolbar (`EditorToolbar`) and the
+ * skill editor, so both read identically. `Clean` is the read-only
+ * CriticMarkup-stripped projection of the source (reject-all view).
  */
 export function EditorModeToggle({
-  isSourceMode,
+  mode,
   onModeChange,
   sourceDisabled = false,
 }: EditorModeToggleProps) {
@@ -26,7 +30,7 @@ export function EditorModeToggle({
   return (
     <ToggleGroup
       type="single"
-      value={isSourceMode ? 'source' : 'wysiwyg'}
+      value={mode}
       onValueChange={(v: EditorModeValue | '') => {
         if (v) onModeChange(v);
       }}
@@ -48,7 +52,7 @@ export function EditorModeToggle({
           </TooltipTrigger>
         </ToggleGroupItem>
         <TooltipContent side="bottom">
-          <Trans>Visual</Trans>
+          <Trans>Rendered</Trans>
         </TooltipContent>
       </Tooltip>
       <Tooltip>
@@ -72,8 +76,23 @@ export function EditorModeToggle({
               reconnect.
             </Trans>
           ) : (
-            <Trans>Markdown</Trans>
+            <Trans>Source</Trans>
           )}
+        </TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <ToggleGroupItem
+          value="source-clean"
+          aria-label={t`Clean markdown preview`}
+          className="size-7 px-0 dark:data-[state=on]:bg-foreground/15"
+          asChild
+        >
+          <TooltipTrigger>
+            <Eye className="size-4" />
+          </TooltipTrigger>
+        </ToggleGroupItem>
+        <TooltipContent side="bottom">
+          <Trans>Clean</Trans>
         </TooltipContent>
       </Tooltip>
     </ToggleGroup>

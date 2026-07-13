@@ -261,6 +261,15 @@ export {
 } from './constants/upload.ts';
 // Extensions
 export { CodeBlockFidelity } from './extensions/code-block-fidelity.ts';
+// CriticMarkup review syntax — PM marks/node for `{++ ++}` / `{-- --}` /
+// `{~~ ~> ~~}` / `{== ==}` / `{>> <<}`; the app styles off the
+// data-critic-* hooks these render.
+export {
+  CriticAddMark,
+  CriticCommentNode,
+  CriticDelMark,
+  CriticHighlightMark,
+} from './extensions/critic-marks.ts';
 export { EmphasisFidelity, StrongFidelity } from './extensions/emphasis-fidelity.ts';
 export { EscapeMark } from './extensions/escape-mark.ts';
 export { FootnoteDefinition } from './extensions/footnote-definition.ts';
@@ -377,6 +386,21 @@ export {
   type UrnIpcLookup,
   withSkillPointer,
 } from './handoff/index.ts';
+// CriticMarkup grammar + strip — shared by the app (styling/interaction off
+// the PM names) and server tools (tag matching, clean-document projection).
+export {
+  CRITIC_PM_NAMES,
+  CRITIC_TAG_OPENERS,
+  type CriticCommentTagMatch,
+  type CriticSpanTagMatch,
+  type CriticSubTagMatch,
+  type CriticTagKind,
+  type CriticTagMatch,
+  findCriticOpener,
+  matchCriticTag,
+  startsWithCriticOpener,
+} from './markdown/critic-markup-grammar.ts';
+export { type CriticStripMode, stripCriticMarkup } from './markdown/critic-markup-strip.ts';
 export {
   HTML_MAX_BYTES,
   HtmlPayloadTooLargeError,
