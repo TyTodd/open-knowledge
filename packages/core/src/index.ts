@@ -51,6 +51,7 @@ export { PROTOCOL_VERSION } from './protocol-version.ts';
 export { VFileMessage } from 'vfile-message';
 // Artifacts feature (data-file renderers + two-way sync)
 export {
+  ARTIFACT_DATA_DOC_PREFIX,
   ARTIFACT_DATA_EXTENSIONS,
   ARTIFACT_DATA_MAX_BYTES,
   ARTIFACT_RENDERER_EXTENSIONS,
@@ -62,10 +63,13 @@ export {
   type ArtifactManifest,
   type ArtifactManifestParseResult,
   ArtifactManifestSchema,
+  artifactDataDocName,
+  artifactDataDocPath,
   type CsvData,
   type DataFormatAdapter,
   emptyArtifactManifest,
   getDataFormatAdapter,
+  isArtifactDataDoc,
   isArtifactDataExt,
   isArtifactRendererExt,
   isTranspiledRenderer,

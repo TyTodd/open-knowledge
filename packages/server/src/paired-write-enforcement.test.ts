@@ -71,6 +71,10 @@ const TRANSITIVE_PRIMITIVE_CALLERS = new Set<string>([
  *   MERMAID_SOURCE_ORIGIN — standalone `.mmd`/`.mermaid` docs; Y.Text-only, the
  *     markdown bridge is gated off (same config-doc gate), so seed/reconcile
  *     writes mutate only Y.Text and need no bridge-intake primitive.
+ *   ARTIFACT_DATA_SOURCE_ORIGIN — artifact data docs (`__artifactdata__/<path>`,
+ *     opted-in `.json`/`.csv`); Y.Text-only like mermaid, the markdown bridge is
+ *     gated off (same config-doc gate), so seed/reconcile/external-import/revert
+ *     writes mutate only Y.Text and need no bridge-intake primitive.
  *   PARK_SNAPSHOT_ORIGIN — read-only transact wrapping `serializeDoc` so Y.js
  *     serializes the snapshot atomically against concurrent writers
  *     (`server-factory.ts`). `paired: true` makes observers short-
@@ -89,6 +93,7 @@ const SANCTIONED_NON_PRIMITIVE_ORIGINS = new Set<string>([
   'CONFIG_VALIDATION_REVERT_ORIGIN',
   'CONFIG_FILE_WATCHER_ORIGIN',
   'MERMAID_SOURCE_ORIGIN',
+  'ARTIFACT_DATA_SOURCE_ORIGIN',
   'PARK_SNAPSHOT_ORIGIN',
   'EFFECT_CAPTURE_ORIGIN',
 ]);

@@ -5,6 +5,7 @@ import { basename, dirname, join, relative, resolve } from 'node:path';
 import type { Document, Extension } from '@hocuspocus/server';
 import { Hocuspocus, IncomingMessage, MessageType } from '@hocuspocus/server';
 import {
+  artifactDataDocName,
   type BasenameIndex,
   CONFIG_DOC_NAME_OKIGNORE,
   CONFIG_DOC_NAME_PROJECT,
@@ -15,6 +16,7 @@ import {
   createBasenameIndex,
   DEFAULT_ATTACHMENT_FOLDER_PATH,
   humanFormat,
+  isArtifactDataExt,
   isKnownConfigError,
   type MarkdownManager,
   type Principal,
@@ -36,6 +38,7 @@ import { AgentFocusBroadcaster } from './agent-focus.ts';
 import { AgentPresenceBroadcaster } from './agent-presence.ts';
 import { AgentSessionManager } from './agent-sessions.ts';
 import { createApiExtension, isSafeDocName } from './api-extension.ts';
+import { applyExternalArtifactDataChange } from './artifact-data-persistence.ts';
 import { assetReferencesChanged } from './asset-references.ts';
 import { seedBasenameIndex, seedSingleDirBasenameIndex } from './asset-walk.ts';
 import { HocuspocusAuthRejection, parseHocuspocusAuthToken } from './auth-token-schema.ts';
@@ -1808,6 +1811,39 @@ export function createServer(options: ServerOptions): ServerInstance {
     }
   }
 
+  /**
+   * Live disk→doc leg for artifact data docs. On an external `.json`/`.csv`
+   * change, if the synthetic `__artifactdata__/<relPath>` doc is currently open,
+   * read the file and push it into the doc's Y.Text via
+   * `applyExternalArtifactDataChange` (self-write short-circuit + validation
+   * inside). No open data doc → no read (the file is seeded fresh on next open).
+   */
+  function maybeApplyArtifactDataDiskChange(relativePath: string, absPath: string): void {
+    const lastDot = relativePath.lastIndexOf('.');
+    const ext = lastDot < 0 ? '' : relativePath.slice(lastDot + 1);
+    if (!isArtifactDataExt(ext)) return;
+    const docName = artifactDataDocName(relativePath);
+    const document = hocuspocus.documents.get(docName);
+    if (!document) return;
+    let content: string;
+    try {
+      content = readFileSync(absPath, 'utf-8');
+    } catch (err) {
+      log.warn({ err, relativePath }, '[artifact-data] live disk read failed; skipping');
+      return;
+    }
+    try {
+      applyExternalArtifactDataChange(
+        document,
+        docName,
+        content,
+        persistence.artifactDataPersistenceCtx,
+      );
+    } catch (err) {
+      log.warn({ err, docName }, '[artifact-data] applyExternalArtifactDataChange threw');
+    }
+  }
+
   /** Reconciliation-aware dispatch for all DiskEvent types. */
   async function handleDiskEvent(event: DiskEvent): Promise<void> {
     try {
@@ -2147,7 +2183,15 @@ export function createServer(options: ServerOptions): ServerInstance {
         // in handleRawEvents already mutated the index by the time we arrive
         // here.
         case 'file-create':
-        case 'file-update':
+        case 'file-update': {
+          signalChannel('files');
+          // Live disk→doc leg for artifact data docs: if the changed .json/.csv
+          // has an OPEN `__artifactdata__/<path>` doc, push the new bytes into
+          // its Y.Text. Only reads the file when such a doc is resident, so the
+          // metadata-only FileDiskEvent contract stays intact for everything else.
+          maybeApplyArtifactDataDiskChange(event.relativePath, event.path);
+          break;
+        }
         case 'file-delete': {
           signalChannel('files');
           break;

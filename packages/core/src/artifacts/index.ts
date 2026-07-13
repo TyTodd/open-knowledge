@@ -20,6 +20,12 @@ export {
   isTranspiledRenderer,
 } from './constants.ts';
 export {
+  ARTIFACT_DATA_DOC_PREFIX,
+  artifactDataDocName,
+  artifactDataDocPath,
+  isArtifactDataDoc,
+} from './doc-name.ts';
+export {
   type ArtifactManifest,
   type ArtifactManifestParseResult,
   ArtifactManifestSchema,
