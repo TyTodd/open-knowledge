@@ -1120,11 +1120,11 @@
  * `{==hl==}` / `{>>comment<<}` rendered as REAL doc content via the schema
  * marks/atom in core's critic-marks.ts. Styling hangs off the schema's
  * `data-critic-*` hooks (no decoration classes needed for the ranges);
- * `.ok-critic-controls` is the per-run ✓/✗ widget row from
- * editor/extensions/critic-review.ts and `.critic-comment` the invisible
- * atom NodeView from critic-comment-view.ts. Palette carried over from the
- * retired sidecar suggestion rules (green ins / red del / amber highlight);
- * `.dark` overrides follow the same convention.
+ * `.critic-comment` is the invisible atom NodeView from
+ * critic-comment-view.ts. Suggestions + comments review as CARDS in the doc
+ * panel's Comments tab (the inline ✓/✗ widget was retired). Palette carried
+ * over from the retired sidecar suggestion rules (green ins / red del / amber
+ * highlight); `.dark` overrides follow the same convention.
  * ---------------------------------------------------------------------- */
 .ProseMirror [data-critic-add] {
   border-radius: 0.15rem;
@@ -1186,55 +1186,6 @@
   padding: 0;
   overflow: hidden;
   vertical-align: baseline;
-}
-
-/* Inline ✓/✗ review controls — one row per critic run, sharing the text
- * line (widget decoration, side 1). */
-.ok-critic-controls {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.125rem;
-  vertical-align: baseline;
-  margin-left: 0.1rem;
-}
-
-.ok-critic-accept,
-.ok-critic-reject {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 1.05rem;
-  height: 1.05rem;
-  border-radius: 9999px;
-  border: none;
-  padding: 0;
-  background: transparent;
-  font-size: 0.7rem;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.ok-critic-accept {
-  color: oklch(42% 0.12 145);
-}
-
-.ok-critic-accept:hover:not(:disabled) {
-  background-color: color-mix(in oklab, oklch(55% 0.16 145) 20%, transparent);
-}
-
-.ok-critic-reject {
-  color: oklch(50% 0.15 25);
-}
-
-.ok-critic-reject:hover:not(:disabled) {
-  background-color: color-mix(in oklab, oklch(55% 0.15 25) 18%, transparent);
-}
-
-.ok-critic-accept:disabled,
-.ok-critic-reject:disabled {
-  opacity: 0.45;
-  cursor: default;
 }
 
 .dark .ProseMirror [data-critic-add] {

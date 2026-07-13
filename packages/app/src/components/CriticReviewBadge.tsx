@@ -8,9 +8,9 @@
  * counts as one run — matching the inline ✓/✗ granularity). Recounts are
  * debounced off the editor's `transaction` events.
  *
- * Click → jump to the next run after the caret (cycling to the first run
- * past the end), so repeated clicks walk every pending run. Review itself
- * happens inline on the run's ✓/✗ controls; the badge is navigation only.
+ * Click → open the doc panel's Comments tab (where suggestions + comments
+ * review as cards) AND jump to the next run after the caret (cycling to the
+ * first run past the end), so repeated clicks walk every pending run.
  * Self-gating: renders nothing when the doc has no runs (or no editor).
  */
 
@@ -18,6 +18,7 @@ import { useLingui } from '@lingui/react/macro';
 import type { Editor } from '@tiptap/core';
 import { MessageSquareDiff } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { requestDocPanelTab } from '@/components/doc-panel-events';
 import { getEditorForDoc, subscribeEditorRegistry } from '@/editor/active-editor';
 import { collectCriticRuns, findNextRun } from '@/editor/extensions/critic-runs';
 import { getEditorView } from '@/editor/utils/get-editor-view';
@@ -101,10 +102,12 @@ export function CriticReviewBadge({ docName }: { docName: string | null }) {
     <Button
       variant="ghost"
       size="sm"
-      aria-label={t`Review suggested changes (jump to next)`}
-      title={t`Review suggested changes (jump to next)`}
+      aria-label={t`Review suggested changes`}
+      title={t`Review suggested changes`}
       data-testid="critic-review-badge"
       onClick={() => {
+        // Open the review surface (Comments tab) and walk to the next run.
+        requestDocPanelTab('comments');
         const editor = getEditorForDoc(docName);
         if (editor && !editor.isDestroyed) jumpToNextRun(editor);
       }}

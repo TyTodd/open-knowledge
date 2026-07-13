@@ -52,11 +52,11 @@ describe('collectCriticCommentCards — kinds and context', () => {
     expect(card?.contextText).toBe('anchor');
   });
 
-  test('sub pair with trailing rationale → suggestion card with the trailing run text', () => {
+  test('a comment trailing a SUGGESTION run is NOT a comment card (folds into the suggestion card)', () => {
+    // Rationale comments on add/del runs render inside the suggestion card
+    // (critic-suggestion-cards.ts), so they are excluded here.
     const cards = collectCriticCommentCards(stateFrom('a {~~old~>new~~}{>>why<<} b').doc);
-    expect(cards).toHaveLength(1);
-    expect(cards[0]?.contextKind).toBe('suggestion');
-    expect(cards[0]?.contextText).toBe('new');
+    expect(cards).toHaveLength(0);
   });
 
   test('standalone comment → doc-level card with empty context', () => {
@@ -106,11 +106,16 @@ describe('buildCommentRemovalTr — resolve / reject', () => {
     expect(serialize(next)).toBe('intro anchor outro');
   });
 
-  test('resolve on a suggestion rationale removes ONLY the atom — halves stay for ✓/✗', () => {
+  test('removes ONLY the atom, never adjacent criticDel content (atom sourced from the run)', () => {
+    // Suggestion rationales no longer surface as comment cards, but the pure
+    // removal transform must still keep adjacent del halves intact.
     const state = stateFrom('a {--red--}{>>why<<} b');
-    const card = collectCriticCommentCards(state.doc)[0];
-    if (!card) throw new Error('no card');
-    const next = apply(state, () => buildCommentRemovalTr(state, card.pos, 'resolve-comment'));
+    const run = collectCriticRuns(state.doc).find((r) =>
+      r.segments.some((s) => s.kind === 'comment'),
+    );
+    const atom = run?.segments.find((s) => s.kind === 'comment');
+    if (!atom) throw new Error('no comment atom');
+    const next = apply(state, () => buildCommentRemovalTr(state, atom.from, 'resolve-comment'));
     expect(serialize(next)).toBe('a {--red--} b');
     expect(collectCriticRuns(next.doc)).toHaveLength(1);
   });

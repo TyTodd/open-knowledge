@@ -17,6 +17,7 @@ import { useSingleFileMode } from '@/lib/single-file-mode';
 import { cn } from '@/lib/utils';
 import { PresenceBar } from '@/presence/PresenceBar';
 import { BetaBadge } from './BetaBadge';
+import { EditModeDropdown } from './EditModeDropdown';
 import { EditorTabs } from './EditorTabs';
 import { HelpPopover } from './HelpPopover';
 import { PublishToGitHubDialog } from './PublishToGitHubDialog';
@@ -178,6 +179,11 @@ export function EditorHeader({ onSignIn, onSetIdentity, onOpenSearch }: EditorHe
           isElectronHost && '[&>*]:[-webkit-app-region:no-drag]',
         )}
       >
+        {/* Edit-intent picker sits leftmost in the right cluster (left of
+            Share). Shown in every mode, including single-file — suggestions are
+            just CriticMarkup in the file, so capture needs no server. Governs
+            the WYSIWYG editor; inert in Source/Clean views. */}
+        <EditModeDropdown />
         {/* Share is a project surface: single-file `ok <file>` runs agents/MCP
             off and on a throwaway server, so a share link would point at a
             session that's gone on close. Hidden here (mirrors the

@@ -5,19 +5,21 @@
  *
  * A CARD is one `criticComment` atom, contextualized by the critic RUN it
  * belongs to (`collectCriticRuns` — adjacency groups a `{==hl==}{>>note<<}`
- * pair or a sub pair with trailing rationale into one run):
+ * pair into one run):
  *   - `highlight`  — the comment anchors a `{==highlight==}` range; context
  *                    is the highlighted text.
- *   - `suggestion` — the comment is a rationale trailing add/del halves;
- *                    context is the run text immediately before the atom.
  *   - `document`   — a standalone `{>>note<<}` with no anchor (doc-level).
+ *
+ * Comments trailing a SUGGESTION run (a rationale after add/del halves) are
+ * NOT comment cards — they fold into that run's suggestion card
+ * (critic-suggestion-cards.ts), so each run yields exactly one card. Those
+ * runs are skipped here.
  *
  * Removal transform (`buildCommentRemovalTr`) — ONE local transaction (one
  * undo step, one Yjs sync unit) that deletes the atom and, when the atom is
  * the run's LAST comment, unwraps the paired criticHighlight mark (text is
  * never deleted — both resolve and reject are tag removal; they carry
- * distinct meta actions so semantics can diverge later). Suggestion halves
- * in the run are never touched — those review via the inline ✓/✗ widget.
+ * distinct meta actions so semantics can diverge later).
  * Tagged with `criticReviewKey` meta so the read-only-red filterTransaction
  * lets it through when the run abuts critic-del content.
  *
@@ -33,7 +35,7 @@ import type { EditorState, Transaction } from '@tiptap/pm/state';
 import { type CriticReviewMeta, criticReviewKey } from './critic-review';
 import { type CriticRun, type CriticSegment, collectCriticRuns } from './critic-runs';
 
-export type CriticCommentContextKind = 'highlight' | 'suggestion' | 'document';
+export type CriticCommentContextKind = 'highlight' | 'document';
 
 export interface CriticCommentCard {
   /** Atom position in the doc as of the scan. */
@@ -85,16 +87,15 @@ function contextSegment(run: CriticRun, pos: number): CriticSegment | null {
 export function collectCriticCommentCards(doc: PmNode): CriticCommentCard[] {
   const cards: CriticCommentCard[] = [];
   for (const run of collectCriticRuns(doc)) {
+    // Suggestion runs' rationale comments fold into the suggestion card
+    // (critic-suggestion-cards.ts) — skip them here so each run is one card.
     const hasSuggestion = run.segments.some(
       (segment) => segment.kind === 'add' || segment.kind === 'del',
     );
+    if (hasSuggestion) continue;
     for (const atom of commentAtomsInRun(doc, run)) {
       const anchor = contextSegment(run, atom.pos);
-      const contextKind: CriticCommentContextKind = hasSuggestion
-        ? 'suggestion'
-        : anchor
-          ? 'highlight'
-          : 'document';
+      const contextKind: CriticCommentContextKind = anchor ? 'highlight' : 'document';
       cards.push({
         pos: atom.pos,
         text: atom.text,

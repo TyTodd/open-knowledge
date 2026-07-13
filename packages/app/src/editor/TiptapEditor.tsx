@@ -44,10 +44,12 @@ import {
   createHandlePaste,
 } from './clipboard/index.ts';
 import { useDocumentContext } from './DocumentContext';
+import { useEditIntent } from './edit-intent-context';
 import { setEditorDocName } from './extensions/doc-context.ts';
 import { setEditorSourceMode } from './extensions/editor-mode-context.ts';
 import { FrozenTableHeaders } from './extensions/frozen-table-headers.ts';
 import { sharedExtensions } from './extensions/shared.ts';
+import { setEditorSuggestMode } from './extensions/suggest-mode-context.ts';
 import { uploadDecorationPlugin } from './image-upload/index.ts';
 import { getMountId } from './mount-id-registry';
 import { mountTiptapEditorPromise } from './mount-promise';
@@ -727,6 +729,12 @@ const TiptapEditorChrome: FC<TiptapEditorChromeProps> = ({
   flashStateRef,
   portalTarget,
 }) => {
+  // Global edit intent (editing vs suggesting). Consumed here — rather than
+  // prop-drilled through EditorArea/EditorActivityPool — because it is one
+  // app-wide preference; the useEffect below plumbs it into the per-editor
+  // WeakMap the criticCapture plugin reads. Defaults to `editing` outside a
+  // provider (skill viewers, DOM tests).
+  const { suggesting } = useEditIntent();
   // Imperatively attach the per-Activity portal target as a DOM child of
   // the portal slot below. The portal slot is a JSX-rendered placeholder
   // sitting at the exact DOM position the inline `<EditorContent>` used
@@ -1362,6 +1370,18 @@ const TiptapEditorChrome: FC<TiptapEditorChromeProps> = ({
       setEditorSourceMode(editor, false);
     };
   }, [editor, isSourceMode]);
+
+  // Plumb the React edit-intent through to the per-editor WeakMap in
+  // `suggest-mode-context.ts` — read by the `criticCapture` plugin to decide
+  // whether human input applies directly or is rewritten as CriticMarkup.
+  // Mirrors the source-mode plumbing above. Reset to `false` on unmount so a
+  // recycled pool entry never starts in capture mode before the next write.
+  useEffect(() => {
+    setEditorSuggestMode(editor, suggesting);
+    return () => {
+      setEditorSuggestMode(editor, false);
+    };
+  }, [editor, suggesting]);
 
   // Data attributes are set once on initial render; the flash useEffect updates them
   // imperatively via wrapperRef to avoid triggering React re-renders during typing.

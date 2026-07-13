@@ -24,6 +24,7 @@ import { BlockMover } from './block-mover';
 import { BridgeIdPlugin } from './bridge-id-plugin';
 import { chunkWrapperDecorationPlugin } from './chunk-wrapper-decoration';
 import { CodeBlockFidelity } from './code-block';
+import { CriticCapture } from './critic-capture';
 import { CriticComment } from './critic-comment-view';
 import { CriticReview } from './critic-review';
 import { BlockDragHandle } from './drag-handle';
@@ -182,4 +183,10 @@ export const sharedExtensions = [
   // read-only-red filterTransaction guard. Accept/reject are LOCAL PM
   // transactions (Yjs-synced, natively undoable) — see critic-review.ts.
   CriticReview,
+  // CriticMarkup CAPTURE: when the editor's suggest-mode signal is on, rewrite
+  // human insertions as criticAdd and deletions as criticDel so edits land as
+  // suggestions rather than direct changes — see critic-capture.ts. Priority
+  // 190 (set on the extension) keeps its Backspace/Delete handler ahead of the
+  // default keymaps.
+  CriticCapture,
 ];
