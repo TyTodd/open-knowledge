@@ -190,6 +190,15 @@ export function ArtifactViewer({ assetPath, rendererPath }: ArtifactViewerProps)
   // via postMessage below, so a rebuild (iframe reload) on theme change is fine.
   const srcDoc = rendererHtml === null ? null : buildArtifactIframeHeader(theme) + rendererHtml;
 
+  // Reset the "loaded" flag whenever the iframe is unmounted (raw view, module
+  // placeholder, load error, or still loading). Without this, toggling Raw →
+  // Rendered remounts a fresh iframe while `frameReady` stays `true`, so the
+  // data-push effect below never re-fires and the new iframe renders empty.
+  const iframeShown = !showRaw && !isModuleRenderer && rendererError === null && srcDoc !== null;
+  useEffect(() => {
+    if (!iframeShown) setFrameReady(false);
+  }, [iframeShown]);
+
   // Push data into the iframe on ready + whenever the parsed value changes.
   useEffect(() => {
     if (!frameReady || parsed.error !== null) return;
