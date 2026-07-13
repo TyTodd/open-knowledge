@@ -258,20 +258,26 @@ export function buildArtifactModuleIframeHeader(
       'react-dom/client': reactRuntimeUrl,
     },
   });
+  // Everything runs inside one async try/catch with DYNAMIC imports (resolved via
+  // the import map) so any load failure — vendored React unreachable, renderer
+  // transpile/import error, missing default export — surfaces as visible text
+  // rather than a silent blank. Static imports would throw before the handler.
   const mountShim =
     `<script type="module">` +
-    `import React from 'react';` +
-    `import { createRoot } from 'react-dom/client';` +
-    `const __code = ${JSON.stringify(rendererCode)};` +
+    `(async function () {` +
     `const __el = document.getElementById('ok-root');` +
-    `let __Component;` +
-    `try { __Component = (await import(URL.createObjectURL(new Blob([__code], { type: 'text/javascript' })))).default; }` +
-    `catch (e) { __el.textContent = 'Renderer failed to load: ' + ((e && e.message) || e); }` +
-    `if (__Component) {` +
+    `try {` +
+    `const React = (await import('react')).default;` +
+    `const { createRoot } = await import('react-dom/client');` +
+    `const __code = ${JSON.stringify(rendererCode)};` +
+    `const __mod = await import(URL.createObjectURL(new Blob([__code], { type: 'text/javascript' })));` +
+    `const __Component = __mod.default;` +
+    `if (typeof __Component !== 'function') { __el.textContent = 'Renderer has no default-exported component.'; return; }` +
     `const __root = createRoot(__el);` +
-    `const __render = function (data) { try { __root.render(React.createElement(__Component, { data: data, patch: window.ok.patch, setData: window.ok.setData })); } catch (e) { console.error('[renderer]', e); } };` +
+    `const __render = function (data) { try { __root.render(React.createElement(__Component, { data: data, patch: window.ok.patch, setData: window.ok.setData })); } catch (e) { __el.textContent = 'Render error: ' + ((e && e.message) || e); } };` +
     `window.ok.onData(function (data) { __render(data); });` +
-    `}` +
+    `} catch (e) { __el.textContent = 'Renderer failed to load: ' + ((e && e.message) || e); }` +
+    `})();` +
     `</script>`;
   return `<meta http-equiv="Content-Security-Policy" content="${artifactModuleCsp(scriptOrigin)}">
 ${themeTokenStyle()}
