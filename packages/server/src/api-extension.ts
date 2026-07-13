@@ -413,6 +413,7 @@ import {
   ManagedRenameSourceTypeMismatchError,
   SymlinkEscapeError,
 } from './apply-managed-rename.ts';
+import { ArtifactRegistry } from './artifact-registry.ts';
 import {
   type BacklinkIndex,
   computeBrokenOutboundLinks,
@@ -9061,6 +9062,82 @@ export function createApiExtension(options: ApiExtensionOptions): Extension {
     { handler: 'asset-text', method: 'GET', skipBodyParse: true },
   );
 
+  // Artifacts feature — the manifest (data file → renderer mapping) and the
+  // renderer serve endpoint. The registry reads `.ok/artifacts/` directly with
+  // an mtime cache (dedicated, outside the content index — renderers/manifest
+  // are not KB notes), realpath-guarded to stay within `.ok/artifacts`.
+  const artifactRegistry = new ArtifactRegistry(contentDir);
+
+  const handleArtifactsManifest = withValidation(
+    EmptyRequestSchema,
+    async (_req, res) => {
+      try {
+        const state = artifactRegistry.getState();
+        res.writeHead(200, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'X-Content-Type-Options': 'nosniff',
+          'Cache-Control': 'no-store',
+        });
+        res.end(JSON.stringify({ manifest: state.manifest, error: state.error }));
+      } catch (e) {
+        errorResponse(res, 500, 'urn:ok:error:internal-server-error', 'Internal server error.', {
+          handler: 'artifacts-manifest',
+          cause: e,
+        });
+      }
+    },
+    { handler: 'artifacts-manifest', method: 'GET', skipBodyParse: true },
+  );
+
+  const handleArtifactRenderer = withValidation(
+    EmptyRequestSchema,
+    async (req, res) => {
+      try {
+        const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
+        const rendererPath = url.searchParams.get('path');
+        if (!rendererPath || rendererPath.includes('\0')) {
+          errorResponse(res, 400, 'urn:ok:error:invalid-request', 'Missing renderer path.', {
+            handler: 'artifact-renderer',
+          });
+          return;
+        }
+        let served: ReturnType<ArtifactRegistry['readRenderer']>;
+        try {
+          served = artifactRegistry.readRenderer(rendererPath);
+        } catch (e) {
+          // Transpile failure — surface as 422 so the viewer shows a compile error.
+          errorResponse(res, 422, 'urn:ok:error:invalid-request', 'Renderer failed to compile.', {
+            handler: 'artifact-renderer',
+            cause: e,
+          });
+          return;
+        }
+        if (!served) {
+          errorResponse(res, 404, 'urn:ok:error:asset-not-found', 'Renderer not found.', {
+            handler: 'artifact-renderer',
+          });
+          return;
+        }
+        res.writeHead(200, {
+          'Content-Type':
+            served.kind === 'module'
+              ? 'application/javascript; charset=utf-8'
+              : 'text/plain; charset=utf-8',
+          'X-Content-Type-Options': 'nosniff',
+          'X-Artifact-Renderer-Kind': served.kind,
+          'Cache-Control': 'no-store',
+        });
+        res.end(served.code);
+      } catch (e) {
+        errorResponse(res, 500, 'urn:ok:error:internal-server-error', 'Internal server error.', {
+          handler: 'artifact-renderer',
+          cause: e,
+        });
+      }
+    },
+    { handler: 'artifact-renderer', method: 'GET', skipBodyParse: true },
+  );
+
   /** 24h in milliseconds — rescue buffers older than this are excluded/cleaned. */
   const RESCUE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
@@ -17451,6 +17528,8 @@ export function createApiExtension(options: ApiExtensionOptions): Extension {
     '/api/config': handleApiConfig,
     '/api/asset': handleAsset,
     '/api/asset-text': handleAssetText,
+    '/api/artifacts/manifest': handleArtifactsManifest,
+    '/api/artifact-renderer': handleArtifactRenderer,
     '/api/document': handleDocumentRead,
     '/api/documents': handleDocumentList,
     '/api/backlinks': handleBacklinks,
