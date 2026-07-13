@@ -593,6 +593,10 @@ msgstr "Above"
 msgid "Accept"
 msgstr "Accept"
 
+#: src/editor/extensions/critic-review.ts
+msgid "Accept suggestion"
+msgstr "Accept suggestion"
+
 #: src/components/DiffViewBoundary.tsx
 msgid "Accept their deletion"
 msgstr "Accept their deletion"
@@ -1176,6 +1180,7 @@ msgstr "Can't safely edit this tool's config"
 #: src/components/ConsentDialogBody.tsx
 #: src/components/CreateProjectDialog.tsx
 #: src/components/DeleteConfirmationDialog.tsx
+#: src/components/editor/CriticCommentPopover.tsx
 #: src/components/EnableSyncConfirmDialog.tsx
 #: src/components/FrontmatterRow.tsx
 #: src/components/InstallInClaudeDesktopDialog.tsx
@@ -1291,6 +1296,14 @@ msgstr "Claude Code is installed, but OpenKnowledge tools aren't connected to it
 #: src/components/settings/SettingsDialogShell.tsx
 msgid "Claude Desktop"
 msgstr "Claude Desktop"
+
+#: src/components/EditorModeToggle.tsx
+msgid "Clean"
+msgstr "Clean"
+
+#: src/components/EditorModeToggle.tsx
+msgid "Clean markdown preview"
+msgstr "Clean markdown preview"
 
 #: src/components/settings/EmbeddingsKeySection.tsx
 msgid "Clear"
@@ -1505,6 +1518,19 @@ msgstr "Commands"
 #: src/components/settings/TerminalSection.tsx
 msgid "Commands run with the full access of your macOS user account on this machine. Turn this off to disable the shell."
 msgstr "Commands run with the full access of your macOS user account on this machine. Turn this off to disable the shell."
+
+#: src/components/editor/CriticCommentPopover.tsx
+msgid "Comment"
+msgstr "Comment"
+
+#: src/editor/bubble-menu/CriticCommentBubbleButton.tsx
+msgid "Comment on selection"
+msgstr "Comment on selection"
+
+#: src/components/CriticCommentsPanel.tsx
+#: src/components/DocPanel.tsx
+msgid "Comments"
+msgstr "Comments"
 
 #: src/components/ShareBranchSwitchDialog.tsx
 msgid "Commit or stash changes to switch:"
@@ -3394,6 +3420,10 @@ msgstr "Global Skill"
 msgid "Go back"
 msgstr "Go back"
 
+#: src/components/CriticCommentsPanel.tsx
+msgid "Go to comment in document"
+msgstr "Go to comment in document"
+
 #: src/lib/keyboard-shortcuts.ts
 msgid "Go to line"
 msgstr "Go to line"
@@ -4158,10 +4188,6 @@ msgid "Mark a block as the source of truth. Mirrors elsewhere update live as you
 msgstr "Mark a block as the source of truth. Mirrors elsewhere update live as you edit it."
 
 #: src/components/EditorModeToggle.tsx
-msgid "Markdown"
-msgstr "Markdown"
-
-#: src/components/EditorModeToggle.tsx
 msgid "Markdown source"
 msgstr "Markdown source"
 
@@ -4427,6 +4453,10 @@ msgstr "New branch <0>{trimmed}</0> will be created from the current commit, in 
 msgid "New chat"
 msgstr "New chat"
 
+#: src/components/editor/CriticCommentPopover.tsx
+msgid "New comment"
+msgstr "New comment"
+
 #: src/components/CommandPalette.tsx
 #: src/components/FileSidebar.tsx
 #: src/components/FileTree.tsx
@@ -4522,6 +4552,10 @@ msgstr "No changes"
 #: src/components/ConnectingBanner.tsx
 msgid "No collab server for this worktree — run <0>ok start</0> here, or reopen the project."
 msgstr "No collab server for this worktree — run <0>ok start</0> here, or reopen the project."
+
+#: src/components/CriticCommentsPanel.tsx
+msgid "No comments in this document."
+msgstr "No comments in this document."
 
 #: src/components/SkillRow.tsx
 msgid "No description yet — add one so agents know when to use this skill."
@@ -4836,6 +4870,11 @@ msgstr "On"
 #: src/components/settings/SearchSection.tsx
 msgid "On — your search queries and the text of matching pages are sent to your embeddings provider (OpenAI by default) to compute embeddings."
 msgstr "On — your search queries and the text of matching pages are sent to your embeddings provider (OpenAI by default) to compute embeddings."
+
+#. placeholder {0}: card.contextText
+#: src/components/CriticCommentsPanel.tsx
+msgid "On suggestion: “{0}”"
+msgstr "On suggestion: “{0}”"
 
 #. Next step for a Cursor project MCP row — Cursor leaves project servers disabled
 #: src/components/settings/ProjectAiToolsSection.tsx
@@ -5650,6 +5689,14 @@ msgstr "Reinstalling"
 msgid "Reject"
 msgstr "Reject"
 
+#: src/components/CriticCommentsPanel.tsx
+msgid "Reject comment"
+msgstr "Reject comment"
+
+#: src/editor/extensions/critic-review.ts
+msgid "Reject suggestion"
+msgstr "Reject suggestion"
+
 #: src/components/FileTree.tsx
 msgid "Relative path"
 msgstr "Relative path"
@@ -5800,6 +5847,7 @@ msgid "Renaming changes the file on disk and the id agents use to pick this temp
 msgstr "Renaming changes the file on disk and the id agents use to pick this template."
 
 #: src/components/ArtifactViewer.tsx
+#: src/components/EditorModeToggle.tsx
 msgid "Rendered"
 msgstr "Rendered"
 
@@ -5901,6 +5949,10 @@ msgstr "Reset view filters"
 #: src/editor/components/ResizeHandles.tsx
 msgid "Resize {handleKey}"
 msgstr "Resize {handleKey}"
+
+#: src/components/CriticCommentsPanel.tsx
+msgid "Resolve comment"
+msgstr "Resolve comment"
 
 #: src/components/SyncStatusBadge.tsx
 msgid "Resolve conflict in your terminal"
@@ -6030,6 +6082,10 @@ msgstr "Review again"
 msgid "Review conflicts"
 msgstr "Review conflicts"
 
+#: src/components/CriticReviewBadge.tsx
+msgid "Review suggested changes (jump to next)"
+msgstr "Review suggested changes (jump to next)"
+
 #: src/editor/slash-command/items.tsx
 msgid "Role"
 msgstr "Role"
@@ -6055,6 +6111,7 @@ msgid "Sandboxed HTML embed — write HTML, see the rendered preview live."
 msgstr "Sandboxed HTML embed — write HTML, see the rendered preview live."
 
 #: src/components/AuthModal.tsx
+#: src/components/editor/CriticCommentPopover.tsx
 #: src/components/settings/EmbeddingsKeySection.tsx
 #: src/editor/components/CodePreviewEditModal.tsx
 #: src/editor/extensions/InternalLinkPropPanel.tsx
@@ -6630,6 +6687,7 @@ msgstr "Something went wrong starting the terminal."
 msgid "Something went wrong. Please try again."
 msgstr "Something went wrong. Please try again."
 
+#: src/components/EditorModeToggle.tsx
 #: src/components/MermaidFileViewer.tsx
 msgid "Source"
 msgstr "Source"
@@ -7113,6 +7171,10 @@ msgstr "The repository is private and your GitHub account doesn't have access to
 #: src/components/ShareReceiveDialog.tsx
 msgid "The repository was moved, renamed, or deleted."
 msgstr "The repository was moved, renamed, or deleted."
+
+#: src/components/editor/CriticCommentPopover.tsx
+msgid "The selected text changed — reselect and try again."
+msgstr "The selected text changed — reselect and try again."
 
 #: src/components/TemplateProperties.tsx
 msgid "The template's filename (without `.md`)."
@@ -7781,10 +7843,6 @@ msgid "Visibility"
 msgstr "Visibility"
 
 #: src/components/EditorModeToggle.tsx
-msgid "Visual"
-msgstr "Visual"
-
-#: src/components/EditorModeToggle.tsx
 #: src/lib/keyboard-shortcuts.ts
 msgid "Visual editor"
 msgstr "Visual editor"
@@ -7914,6 +7972,10 @@ msgstr "Where should it live?"
 #: src/components/CreatedItemsList.tsx
 msgid "Who you are, so the agent has your context."
 msgstr "Who you are, so the agent has your context."
+
+#: src/components/CriticCommentsPanel.tsx
+msgid "Whole document"
+msgstr "Whole document"
 
 #: src/editor/find-replace/FindReplaceBar.tsx
 msgid "Whole word"
