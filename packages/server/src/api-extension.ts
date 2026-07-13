@@ -9161,13 +9161,25 @@ export function createApiExtension(options: ApiExtensionOptions): Extension {
     EmptyRequestSchema,
     async (_req, res) => {
       if (vendorReactRuntime === undefined) {
-        try {
-          vendorReactRuntime = readFileSync(
-            fileURLToPath(new URL('./vendor/react/react-runtime.js', import.meta.url)),
-            'utf-8',
-          );
-        } catch {
-          vendorReactRuntime = null;
+        // Try several anchors so this resolves whether the module runs from its
+        // source (bun/tsx: import.meta.url), the Vite dev SSR loader (where
+        // import.meta.url may be rewritten), or a packaged build. cwd varies by
+        // launcher (repo root, packages/app via the dev filter, or packages/server).
+        const rel = 'vendor/react/react-runtime.js';
+        const candidates = [
+          fileURLToPath(new URL(`./${rel}`, import.meta.url)),
+          resolve(process.cwd(), 'packages/server/src', rel),
+          resolve(process.cwd(), '../server/src', rel),
+          resolve(process.cwd(), 'src', rel),
+        ];
+        vendorReactRuntime = null;
+        for (const candidate of candidates) {
+          try {
+            vendorReactRuntime = readFileSync(candidate, 'utf-8');
+            break;
+          } catch {
+            // try the next anchor
+          }
         }
       }
       if (vendorReactRuntime === null) {
