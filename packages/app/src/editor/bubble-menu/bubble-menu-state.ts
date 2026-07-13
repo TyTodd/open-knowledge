@@ -1,6 +1,7 @@
 /**
- * Pure editor-state predicates for the WYSIWYG bubble menu: when the bar is
- * visible, and how a ⌘K press routes while a link affordance could apply.
+ * Pure predicates for the WYSIWYG bubble menu: when the bar is visible, how
+ * a ⌘K press routes while a link affordance could apply, and the shared
+ * keyboard-shortcut target guard for the bar's window-level listeners.
  *
  * Kept out of `BubbleMenuBar` so `LinkEditPopover`'s shortcut listener can
  * share the bar's exact visibility predicate without an import cycle
@@ -12,6 +13,19 @@ import { findMarkIdAt } from '../extensions/mark-identity';
 import { getFindReplaceState } from '../find-replace/tiptap-find-replace-extension';
 import { isFileNodeSelected } from './FileBubbleButtons';
 import { isImageNodeSelected } from './ImageAlignButtons';
+
+/**
+ * True when a window-level editor shortcut must NOT claim the keypress
+ * because the user is typing in a native text control. Deliberately narrower
+ * than `isEditableShortcutTarget`: ProseMirror's editable root is
+ * contentEditable, and selected editor text still needs these shortcuts.
+ * (Shared by `EditWithAiBubbleButton` and `CriticCommentBubbleButton`.)
+ */
+export function isNativeTextControl(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tagName = target.tagName.toUpperCase();
+  return tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT';
+}
 
 export function shouldShowBubbleMenu({ editor }: { editor: Editor }): boolean {
   if (getFindReplaceState(editor.state).query) return false;

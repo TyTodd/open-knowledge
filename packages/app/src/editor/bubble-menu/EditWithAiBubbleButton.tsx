@@ -40,14 +40,7 @@ import { useIsEmbedded } from '@/hooks/use-is-embedded';
 import { matchesKeyboardShortcut } from '@/lib/keyboard-shortcuts';
 import { serializeWysiwygSelection } from '../edit-with-ai-selection';
 import { getEditorDocName } from '../extensions/doc-context';
-
-function isNativeTextControl(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  // Keep this narrower than `isEditableShortcutTarget`: ProseMirror's editable
-  // root is contentEditable, and selected editor text still needs this shortcut.
-  const tagName = target.tagName.toUpperCase();
-  return tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT';
-}
+import { isNativeTextControl } from './bubble-menu-state';
 
 export function EditWithAiBubbleButton({
   editor,

@@ -557,6 +557,46 @@ describe('keyboard shortcut registry', () => {
     ).toBe(false);
   });
 
+  test('matches comment-on-selection on Option/Alt+Cmd/Ctrl+M via code, not key', () => {
+    // macOS Option chords mutate `event.key` (⌥M produces 'µ') — the match
+    // rides `code: 'KeyM'` so the chord survives the layout translation.
+    expect(
+      matchesKeyboardShortcut(
+        { metaKey: true, ctrlKey: false, altKey: true, shiftKey: false, key: 'µ', code: 'KeyM' },
+        'comment-on-selection',
+        'mac',
+      ),
+    ).toBe(true);
+    expect(
+      matchesKeyboardShortcut(
+        { metaKey: false, ctrlKey: true, altKey: true, shiftKey: false, key: 'm', code: 'KeyM' },
+        'comment-on-selection',
+        'windowsLinux',
+      ),
+    ).toBe(true);
+    // Missing Alt (⌘M alone) must not claim the chord…
+    expect(
+      matchesKeyboardShortcut(
+        { metaKey: true, ctrlKey: false, altKey: false, shiftKey: false, key: 'm', code: 'KeyM' },
+        'comment-on-selection',
+        'mac',
+      ),
+    ).toBe(false);
+    // …nor Alt without a platform mod (⌥M / AltGr-less Alt+M).
+    expect(
+      matchesKeyboardShortcut(
+        { metaKey: false, ctrlKey: false, altKey: true, shiftKey: false, key: 'µ', code: 'KeyM' },
+        'comment-on-selection',
+        'mac',
+      ),
+    ).toBe(false);
+  });
+
+  test('formats the comment-on-selection shortcut per platform', () => {
+    expect(formatShortcut('comment-on-selection', 'mac')).toBe('⌥⌘ M');
+    expect(formatShortcut('comment-on-selection', 'windowsLinux')).toBe('Ctrl Alt M');
+  });
+
   test('detects editable shortcut targets', () => {
     expect(isEditableShortcutTarget({ tagName: 'INPUT' })).toBe(true);
     expect(isEditableShortcutTarget({ tagName: 'TEXTAREA' })).toBe(true);

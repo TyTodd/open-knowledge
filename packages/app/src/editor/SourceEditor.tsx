@@ -21,6 +21,7 @@ import type { RawMdxNavDetail } from '@/editor/extensions/raw-mdx-nav-event';
 import { useConfigContext } from '@/lib/config-provider';
 import { matchesKeyboardShortcut } from '@/lib/keyboard-shortcuts';
 import { createSourceClipboardExtension } from './clipboard/index.ts';
+import { criticCommentScaffoldSpec } from './critic-comment-source';
 import { type CmCacheEntry, mountCmEditor, parkCmEditor } from './editor-cache';
 import { getMountId } from './mount-id-registry';
 import { markUserTyping } from './observers';
@@ -263,8 +264,23 @@ export function SourceEditor({
                 }, SELECTION_STATS_DEBOUNCE_MS);
               }),
               EditorView.domEventHandlers({
-                keydown: (event, _view) => {
+                keydown: (event, view) => {
                   if (!sourceModeActiveRef.current) return false;
+                  // ⌥⌘M / Ctrl+Alt+M — CriticMarkup comment scaffold around
+                  // the selection (`{==sel==}{>><<}`, caret in the note).
+                  // Claimed only when applicable (non-empty single-line
+                  // selection); otherwise the chord falls through unclaimed.
+                  // Cross-platform: unlike edit-with-ai below this chord has
+                  // no browser/DevTools collision.
+                  if (matchesKeyboardShortcut(event, 'comment-on-selection')) {
+                    const spec = criticCommentScaffoldSpec(view.state);
+                    if (!spec) return false;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    event.stopImmediatePropagation();
+                    view.dispatch(spec);
+                    return true;
+                  }
                   if (!isMacOS()) return false;
                   if (!matchesKeyboardShortcut(event, 'edit-with-ai')) return false;
                   event.preventDefault();

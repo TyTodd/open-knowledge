@@ -28,7 +28,7 @@ import {
   CriticDelMark,
   CriticHighlightMark,
 } from '@inkeep/open-knowledge-core';
-import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, createEvent, fireEvent, render } from '@testing-library/react';
 import type { Editor } from '@tiptap/core';
 import { TextSelection } from '@tiptap/pm/state';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -218,6 +218,39 @@ describe('CriticCommentBubbleButton — compose flow', () => {
     ).toBe('still anchored');
   });
 
+  test('the opening mousedown must not close the card it just opened; a later outside mousedown still closes', () => {
+    // Real-browser interleaving this pins: React flushes the outside-close
+    // effect synchronously for discrete events, so its document listener
+    // attaches while the opening mousedown is STILL PROPAGATING toward
+    // document — and receives it. Without the openingEventRef identity
+    // guard, the card closes the same instant it opens (the button appears
+    // dead). jsdom flushes effects only after dispatch completes, so the
+    // interleaving is replayed by re-dispatching the SAME event object on
+    // document after the open.
+    const editor = mountEditor('<p>alpha beta gamma</p>');
+    renderButton(editor);
+    const { from, to } = rangeOf(editor, 'beta');
+    selectRange(editor, from, to);
+
+    const opening = createEvent.mouseDown(button(), { bubbles: true, cancelable: true });
+    act(() => {
+      fireEvent(button(), opening);
+    });
+    expect(query('critic-compose-input')).not.toBeNull();
+
+    // The same in-flight event reaching document is NOT an outside click.
+    act(() => {
+      document.dispatchEvent(opening);
+    });
+    expect(query('critic-compose-input')).not.toBeNull();
+
+    // A genuinely new outside mousedown still closes the card.
+    act(() => {
+      fireEvent.mouseDown(document.body);
+    });
+    expect(query('critic-compose-input')).toBeNull();
+  });
+
   test('losing active-doc status closes an open compose card', () => {
     const editor = mountEditor('<p>alpha beta gamma</p>');
     const { rerender } = renderButton(editor);
@@ -230,5 +263,62 @@ describe('CriticCommentBubbleButton — compose flow', () => {
       </TooltipProvider>,
     );
     expect(query('critic-compose-input')).toBeNull();
+  });
+});
+
+describe('CriticCommentBubbleButton — ⌥⌘M keyboard shortcut', () => {
+  /** ctrl+meta+alt matches the `comment-on-selection` chord on BOTH match
+   *  platforms (anyMod + allowExtraModifiers), keeping the test independent
+   *  of jsdom's reported platform. */
+  function chordEvent(): KeyboardEvent {
+    return new KeyboardEvent('keydown', {
+      code: 'KeyM',
+      key: 'm',
+      ctrlKey: true,
+      metaKey: true,
+      altKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+  }
+
+  test('opens compose for a valid selection and claims the keypress', () => {
+    const editor = mountEditor('<p>alpha beta gamma</p>');
+    renderButton(editor);
+    const { from, to } = rangeOf(editor, 'beta');
+    selectRange(editor, from, to);
+
+    const chord = chordEvent();
+    act(() => {
+      window.dispatchEvent(chord);
+    });
+    expect(query('critic-compose-input')).not.toBeNull();
+    expect(chord.defaultPrevented).toBe(true);
+  });
+
+  test('falls through unclaimed on a collapsed selection', () => {
+    const editor = mountEditor('<p>alpha beta gamma</p>');
+    renderButton(editor);
+
+    const chord = chordEvent();
+    act(() => {
+      window.dispatchEvent(chord);
+    });
+    expect(query('critic-compose-input')).toBeNull();
+    expect(chord.defaultPrevented).toBe(false);
+  });
+
+  test('inert while this editor is not the active doc', () => {
+    const editor = mountEditor('<p>alpha beta gamma</p>');
+    renderButton(editor, false);
+    const { from, to } = rangeOf(editor, 'beta');
+    selectRange(editor, from, to);
+
+    const chord = chordEvent();
+    act(() => {
+      window.dispatchEvent(chord);
+    });
+    expect(query('critic-compose-input')).toBeNull();
+    expect(chord.defaultPrevented).toBe(false);
   });
 });
