@@ -252,6 +252,7 @@
     "5SwVv1": ["Not installed"],
     "5Tk8Fb": ["Loading files"],
     "5WDhAk": ["Link to a page or external URL."],
+    "5YeP4F": ["Raw view"],
     "5ZB7XC": ["File drop zone"],
     "5e1Dri": ["The menu label agents pick this template by (required)."],
     "5gr_ev": [
@@ -414,6 +415,7 @@
     ],
     "9bCiQ8": ["No pages are missing incoming graph links."],
     "9clcD5": ["Open documents tagged #", ["chip"]],
+    "9dmENE": ["Rendered view"],
     "9dw5bW": ["Create with ", ["0"]],
     "9euN0m": [
       [
@@ -1564,6 +1566,7 @@
     ],
     "bwil08": ["Building <0>openknowledge.skill</0> and opening the Claude Desktop App"],
     "c1LZZH": ["Link copied."],
+    "c4RlUc": ["Artifact view"],
     "c5f7sm": ["Code block language: ", ["currentLabel"], ". Click to change."],
     "c5rF4v": ["What is this knowledge base for?"],
     "c863eW": ["Could not switch to ", ["shareBranch"], ". Try switching manually."],

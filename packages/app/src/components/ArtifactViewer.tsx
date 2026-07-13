@@ -28,7 +28,9 @@ import { Trans } from '@lingui/react/macro';
 import { useTheme } from 'next-themes';
 import { useEffect, useRef, useState } from 'react';
 import * as Y from 'yjs';
+import { ArtifactViewToggle } from '@/components/ArtifactViewToggle';
 import { replaceYText } from '@/components/MermaidDocEditor';
+import { TextViewer } from '@/components/TextViewer';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -374,18 +376,19 @@ export function ArtifactViewer({ assetPath, rendererPath }: ArtifactViewerProps)
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-background">
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b px-3 py-1.5">
+      <div className="grid shrink-0 grid-cols-3 items-center gap-2 border-b px-3 py-1.5">
         <span className="truncate font-mono text-2xs text-muted-foreground/80">
           {fileName} → {rendererPath}
         </span>
-        <Button
-          variant="outline"
-          size="sm"
-          className="font-mono uppercase"
-          onClick={() => setShowRaw((v) => !v)}
-        >
-          {showRaw ? <Trans>Rendered</Trans> : <Trans>Raw</Trans>}
-        </Button>
+        {/* Centered toggle mirrors the markdown editor's mode switch position. */}
+        <div className="flex justify-center">
+          <ArtifactViewToggle
+            view={showRaw ? 'raw' : 'rendered'}
+            onViewChange={(v) => setShowRaw(v === 'raw')}
+            assetPath={assetPath}
+          />
+        </div>
+        {/* Empty third cell keeps the toggle centered in the header. */}
       </div>
 
       {parsed.error !== null && (
@@ -396,7 +399,18 @@ export function ArtifactViewer({ assetPath, rendererPath }: ArtifactViewerProps)
 
       <div className="min-h-0 flex-1">
         {showRaw ? (
-          <pre className="h-full overflow-auto p-3 text-xs">{source}</pre>
+          // Raw view = the file's DEFAULT renderer (read-only CodeMirror with
+          // per-language highlighting — e.g. JSON), the same viewer the app
+          // mounts when a data file is opened directly, rather than plain text.
+          // Fetches the on-disk bytes via the same `/api/asset-text` endpoint
+          // AssetPreview uses; the artifact's edits round-trip to disk, so this
+          // reflects the persisted source.
+          <TextViewer
+            key={assetPath}
+            src={`/api/asset-text?path=${encodeURIComponent(assetPath)}`}
+            fileName={fileName}
+            extension={dataExt}
+          />
         ) : rendererError !== null ? (
           <div className="flex h-full items-center justify-center p-4 text-center text-destructive text-sm">
             <Trans>Renderer failed to load:</Trans> {rendererError}
