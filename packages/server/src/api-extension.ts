@@ -30,6 +30,7 @@ import { homedir } from 'node:os';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { setTimeout as wait } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
 import type { Document, Extension, Hocuspocus } from '@hocuspocus/server';
 import {
   AGENT_ICON_COLORS,
@@ -9149,6 +9150,42 @@ export function createApiExtension(options: ApiExtensionOptions): Extension {
     { handler: 'artifact-renderer', method: 'GET', skipBodyParse: true },
   );
 
+  // Vendored React 19 browser-ESM (built by scripts/build-artifact-vendor.ts),
+  // served to the renderer iframe's import map so JSX/TSX renderers can
+  // `import React from 'react'` etc. under the null-origin sandbox. Read once
+  // from disk, cached. NOTE: resolved relative to this source file — correct in
+  // dev; production packaging must ship `src/vendor/react/` with the bundle
+  // (follow-up). Absent → 404, and the viewer keeps HTML renderers working.
+  let vendorReactRuntime: string | null | undefined;
+  const handleArtifactVendorReact = withValidation(
+    EmptyRequestSchema,
+    async (_req, res) => {
+      if (vendorReactRuntime === undefined) {
+        try {
+          vendorReactRuntime = readFileSync(
+            fileURLToPath(new URL('./vendor/react/react-runtime.js', import.meta.url)),
+            'utf-8',
+          );
+        } catch {
+          vendorReactRuntime = null;
+        }
+      }
+      if (vendorReactRuntime === null) {
+        errorResponse(res, 404, 'urn:ok:error:asset-not-found', 'Vendored React not available.', {
+          handler: 'artifact-vendor-react',
+        });
+        return;
+      }
+      res.writeHead(200, {
+        'Content-Type': 'application/javascript; charset=utf-8',
+        'X-Content-Type-Options': 'nosniff',
+        'Cache-Control': 'public, max-age=31536000, immutable',
+      });
+      res.end(vendorReactRuntime);
+    },
+    { handler: 'artifact-vendor-react', method: 'GET', skipBodyParse: true },
+  );
+
   // Repo-wide file writes on behalf of a renderer's `ok.writeFile` bridge call.
   // Path-guarded (realpath + within contentDir) and reserved-path blocked
   // (`.ok`/`.git`, synthetic folders). The write lands on disk; the file-watcher
@@ -17605,6 +17642,7 @@ export function createApiExtension(options: ApiExtensionOptions): Extension {
     '/api/asset-text': handleAssetText,
     '/api/artifacts/manifest': handleArtifactsManifest,
     '/api/artifact-renderer': handleArtifactRenderer,
+    '/api/artifacts/vendor/react-runtime.js': handleArtifactVendorReact,
     '/api/artifacts/write': handleArtifactWrite,
     '/api/document': handleDocumentRead,
     '/api/documents': handleDocumentList,

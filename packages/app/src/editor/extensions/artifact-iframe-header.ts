@@ -212,3 +212,71 @@ export function buildArtifactIframeHeader(theme: ArtifactTheme): string {
 ${themeTokenStyle()}
 ${artifactBridgeScript(theme)}`;
 }
+
+/**
+ * CSP for a JSX/TSX (module) renderer. Same lockdown as `ARTIFACT_CSP` but
+ * `script-src` additionally allows `blob:` (the renderer module is imported as a
+ * blob URL created inside the iframe) and the vendored-React origin (the import
+ * map resolves `react`/`react-dom/client`/`react/jsx-runtime` to a module served
+ * from there). `connect-src 'none'` still holds — module fetches are governed by
+ * `script-src`, not `connect-src`, so there is still no data-exfiltration path.
+ */
+function artifactModuleCsp(scriptOrigin: string): string {
+  return (
+    "default-src 'none'; " +
+    `script-src 'unsafe-inline' blob: ${scriptOrigin}; ` +
+    "style-src 'unsafe-inline'; " +
+    'img-src data: blob:; ' +
+    'font-src data:; ' +
+    "connect-src 'none'; " +
+    "form-action 'none'; base-uri 'none';"
+  );
+}
+
+/**
+ * Full `srcDoc` for a JSX/TSX renderer. The transpiled module (`rendererCode`,
+ * from `/api/artifact-renderer`, which emits `import { jsx } from
+ * 'react/jsx-runtime'`) is embedded, turned into a blob URL INSIDE the iframe
+ * (blob URLs are origin-scoped — a parent-created one is unreadable here), and
+ * dynamic-imported. `react`/`react-dom/client`/`react/jsx-runtime` resolve via
+ * the import map to the single vendored bundle at `reactRuntimeUrl`. The default
+ * export is mounted as `<Component data patch setData />` and re-rendered on
+ * every `ok.onData`. The bridge script runs first (classic), so `window.ok`
+ * exists before the deferred module shim; the import map precedes the module
+ * script as required.
+ */
+export function buildArtifactModuleIframeHeader(
+  theme: ArtifactTheme,
+  reactRuntimeUrl: string,
+  rendererCode: string,
+): string {
+  const scriptOrigin = new URL(reactRuntimeUrl).origin;
+  const importMap = JSON.stringify({
+    imports: {
+      react: reactRuntimeUrl,
+      'react/jsx-runtime': reactRuntimeUrl,
+      'react-dom/client': reactRuntimeUrl,
+    },
+  });
+  const mountShim =
+    `<script type="module">` +
+    `import React from 'react';` +
+    `import { createRoot } from 'react-dom/client';` +
+    `const __code = ${JSON.stringify(rendererCode)};` +
+    `const __el = document.getElementById('ok-root');` +
+    `let __Component;` +
+    `try { __Component = (await import(URL.createObjectURL(new Blob([__code], { type: 'text/javascript' })))).default; }` +
+    `catch (e) { __el.textContent = 'Renderer failed to load: ' + ((e && e.message) || e); }` +
+    `if (__Component) {` +
+    `const __root = createRoot(__el);` +
+    `const __render = function (data) { try { __root.render(React.createElement(__Component, { data: data, patch: window.ok.patch, setData: window.ok.setData })); } catch (e) { console.error('[renderer]', e); } };` +
+    `window.ok.onData(function (data) { __render(data); });` +
+    `}` +
+    `</script>`;
+  return `<meta http-equiv="Content-Security-Policy" content="${artifactModuleCsp(scriptOrigin)}">
+${themeTokenStyle()}
+${artifactBridgeScript(theme)}
+<script type="importmap">${importMap}</script>
+<div id="ok-root"></div>
+${mountShim}`;
+}

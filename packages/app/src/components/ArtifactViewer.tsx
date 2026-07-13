@@ -36,6 +36,7 @@ import {
   buildArtifactErrorMessage,
   buildArtifactFsResponseMessage,
   buildArtifactIframeHeader,
+  buildArtifactModuleIframeHeader,
   buildArtifactThemeMessage,
   parseArtifactFsRequestMessage,
   parseArtifactPatchMessage,
@@ -163,9 +164,10 @@ export function ArtifactViewer({ assetPath, rendererPath }: ArtifactViewerProps)
     valueRef.current = parsed.value;
   }, [parsed.value]);
 
-  // Fetch the renderer HTML (module renderers are deferred — see placeholder).
+  // Fetch the renderer source — raw HTML for html renderers, transpiled JS
+  // (kind:'module') for jsx/tsx. Same endpoint; the viewer branches on the
+  // renderer extension when building the srcDoc below.
   useEffect(() => {
-    if (isModuleRenderer) return;
     let cancelled = false;
     setRendererError(null);
     (async () => {
@@ -184,17 +186,31 @@ export function ArtifactViewer({ assetPath, rendererPath }: ArtifactViewerProps)
     return () => {
       cancelled = true;
     };
-  }, [rendererPath, isModuleRenderer]);
+  }, [rendererPath]);
+
+  // Absolute URL for the vendored React bundle — the null-origin iframe cannot
+  // use relative URLs, so the import map / CSP need an explicit origin. Desktop
+  // serves the API from a dedicated origin; web is same-origin.
+  const apiOrigin =
+    (typeof window !== 'undefined' && window.okDesktop?.config?.apiOrigin) ||
+    (typeof window !== 'undefined' ? window.location.origin : '');
+  const reactRuntimeUrl = `${apiOrigin}/api/artifacts/vendor/react-runtime.js`;
 
   // Theme is baked into the header at build time; a live toggle also re-skins
   // via postMessage below, so a rebuild (iframe reload) on theme change is fine.
-  const srcDoc = rendererHtml === null ? null : buildArtifactIframeHeader(theme) + rendererHtml;
+  // JSX/TSX renderers get the import-map + React mount shim; HTML is inlined.
+  const srcDoc =
+    rendererHtml === null
+      ? null
+      : isModuleRenderer
+        ? buildArtifactModuleIframeHeader(theme, reactRuntimeUrl, rendererHtml)
+        : buildArtifactIframeHeader(theme) + rendererHtml;
 
-  // Reset the "loaded" flag whenever the iframe is unmounted (raw view, module
-  // placeholder, load error, or still loading). Without this, toggling Raw →
-  // Rendered remounts a fresh iframe while `frameReady` stays `true`, so the
-  // data-push effect below never re-fires and the new iframe renders empty.
-  const iframeShown = !showRaw && !isModuleRenderer && rendererError === null && srcDoc !== null;
+  // Reset the "loaded" flag whenever the iframe is unmounted (raw view, load
+  // error, or still loading). Without this, toggling Raw → Rendered remounts a
+  // fresh iframe while `frameReady` stays `true`, so the data-push effect below
+  // never re-fires and the new iframe renders empty.
+  const iframeShown = !showRaw && rendererError === null && srcDoc !== null;
   useEffect(() => {
     if (!iframeShown) setFrameReady(false);
   }, [iframeShown]);
@@ -321,10 +337,6 @@ export function ArtifactViewer({ assetPath, rendererPath }: ArtifactViewerProps)
       <div className="min-h-0 flex-1">
         {showRaw ? (
           <pre className="h-full overflow-auto p-3 text-xs">{source}</pre>
-        ) : isModuleRenderer ? (
-          <div className="flex h-full items-center justify-center p-4 text-center text-muted-foreground text-sm">
-            <Trans>JSX/TSX renderers are coming soon. Use an HTML renderer for now.</Trans>
-          </div>
         ) : rendererError !== null ? (
           <div className="flex h-full items-center justify-center p-4 text-center text-destructive text-sm">
             <Trans>Renderer failed to load:</Trans> {rendererError}
