@@ -2,6 +2,7 @@ import type { TerminalCli } from '@inkeep/open-knowledge-core';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { TagDialog } from '@/editor/components/TagDialog';
 import { useDocumentContext } from '@/editor/DocumentContext';
+import { EditIntentProvider } from '@/editor/edit-intent-context';
 import { RAW_MDX_NAV_EVENT, type RawMdxNavDetail } from '@/editor/extensions/raw-mdx-nav-event';
 import { getSelectionContext } from '@/editor/selection-context';
 import { rememberPendingSourceNavigation } from '@/editor/source-editor-navigation';
@@ -416,7 +417,9 @@ export function EditorPane({ onOpenSearch }: EditorPaneProps = {}) {
   }
 
   return (
-    <>
+    // EditIntentProvider spans the header (EditModeDropdown) and the editor
+    // tree (TiptapEditorChrome) so both read the one global edit intent.
+    <EditIntentProvider>
       <EditorHeader
         onSignIn={() => {
           setAuthInitialStep('auth');
@@ -485,6 +488,6 @@ export function EditorPane({ onOpenSearch }: EditorPaneProps = {}) {
         (`docPanelMode` / `docPanelAgentId`) drive visibility. Presence-bar
         avatar clicks flip the DocPanel's mode + scope + trigger expand.
       */}
-    </>
+    </EditIntentProvider>
   );
 }

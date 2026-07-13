@@ -588,7 +588,7 @@ msgstr ""
 msgid "Accept"
 msgstr ""
 
-#: src/editor/extensions/critic-review.ts
+#: src/components/CriticCommentsPanel.tsx
 msgid "Accept suggestion"
 msgstr ""
 
@@ -731,6 +731,10 @@ msgstr ""
 
 #: src/lib/keyboard-shortcuts.ts
 msgid "Add the next matching source selection."
+msgstr ""
+
+#: src/components/CriticCommentsPanel.tsx
+msgid "Add:"
 msgstr ""
 
 #. Subtext for the open-knowledge-write-skill skill row
@@ -2702,12 +2706,20 @@ msgstr ""
 msgid "edited template"
 msgstr ""
 
+#: src/components/EditModeDropdown.tsx
+msgid "Editing"
+msgstr ""
+
 #: src/presence/PresenceBar.tsx
 msgid "editing [[{realCurrentDoc}]]"
 msgstr ""
 
 #: src/editor/extensions/RawMdxFallbackCMView.tsx
 msgid "Editing broken MDX source: {reason}"
+msgstr ""
+
+#: src/components/EditModeDropdown.tsx
+msgid "Editing mode"
 msgstr ""
 
 #: src/components/EditorModeToggle.tsx
@@ -3426,6 +3438,10 @@ msgstr ""
 
 #: src/lib/keyboard-shortcuts.ts
 msgid "Go to line"
+msgstr ""
+
+#: src/components/CriticCommentsPanel.tsx
+msgid "Go to suggestion in document"
 msgstr ""
 
 #: src/components/DocPanel.tsx
@@ -4553,10 +4569,6 @@ msgstr ""
 msgid "No collab server for this worktree — run <0>ok start</0> here, or reopen the project."
 msgstr ""
 
-#: src/components/CriticCommentsPanel.tsx
-msgid "No comments in this document."
-msgstr ""
-
 #: src/components/SkillRow.tsx
 msgid "No description yet — add one so agents know when to use this skill."
 msgstr ""
@@ -4745,6 +4757,10 @@ msgstr ""
 msgid "No starter packs available."
 msgstr ""
 
+#: src/components/CriticCommentsPanel.tsx
+msgid "No suggestions or comments in this document."
+msgstr ""
+
 #: src/components/CommandPalette.tsx
 msgid "No tags match \"{tagListQuery}\"."
 msgstr ""
@@ -4869,11 +4885,6 @@ msgstr ""
 
 #: src/components/settings/SearchSection.tsx
 msgid "On — your search queries and the text of matching pages are sent to your embeddings provider (OpenAI by default) to compute embeddings."
-msgstr ""
-
-#. placeholder {0}: card.contextText
-#: src/components/CriticCommentsPanel.tsx
-msgid "On suggestion: “{0}”"
 msgstr ""
 
 #. Next step for a Cursor project MCP row — Cursor leaves project servers disabled
@@ -5693,7 +5704,7 @@ msgstr ""
 msgid "Reject comment"
 msgstr ""
 
-#: src/editor/extensions/critic-review.ts
+#: src/components/CriticCommentsPanel.tsx
 msgid "Reject suggestion"
 msgstr ""
 
@@ -5900,6 +5911,10 @@ msgstr ""
 msgid "Replace the active match from the replace field."
 msgstr ""
 
+#: src/components/CriticCommentsPanel.tsx
+msgid "Replace:"
+msgstr ""
+
 #: src/components/settings/AccountSection.tsx
 msgid "Repositories you've already cloned may keep syncing through git's own saved credentials, even after you disconnect."
 msgstr ""
@@ -6083,7 +6098,7 @@ msgid "Review conflicts"
 msgstr ""
 
 #: src/components/CriticReviewBadge.tsx
-msgid "Review suggested changes (jump to next)"
+msgid "Review suggested changes"
 msgstr ""
 
 #: src/editor/slash-command/items.tsx
@@ -6829,6 +6844,10 @@ msgstr ""
 
 #: src/components/SubscribeForm.tsx
 msgid "Subscriptions aren't available right now."
+msgstr ""
+
+#: src/components/EditModeDropdown.tsx
+msgid "Suggesting"
 msgstr ""
 
 #: src/lib/keyboard-shortcuts.ts

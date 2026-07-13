@@ -177,37 +177,23 @@ describe('husk rule — emptied critic content leaves no tag', () => {
   });
 });
 
-describe('plugin state — runs + widget decorations', () => {
-  test('suggestion runs get a widget at the run end; comment runs get NONE', () => {
-    // Comments review in the sidebar (Comments tab) — a highlight+comment
-    // pair renders as plain highlighting, no inline ✓/✗.
+describe('plugin state — runs + del ranges (inline widget retired)', () => {
+  // The inline ✓/✗ widget is gone — suggestions review as cards in the
+  // Comments tab. The plugin now only tracks runs (for the sidebar's
+  // dispatchCriticAction identity probe) + delRanges (for read-only-red).
+  test('runs are tracked for every critic run; state carries no decorations', () => {
     const state = stateFrom('{--a--} mid {==b==}{>>note<<}');
     const pluginState = criticReviewKey.getState(state);
-    const runs = collectCriticRuns(state.doc);
     expect(pluginState?.runs).toHaveLength(2);
-    const delRun = runs.find((run) => run.segments.some((s) => s.kind === 'del'));
-    const decos = pluginState?.decorations.find() ?? [];
-    expect(decos).toHaveLength(1);
-    expect(decos[0]?.from).toBe(delRun?.to as number);
+    // Decorations were removed from plugin state entirely.
+    expect((pluginState as unknown as { decorations?: unknown }).decorations).toBeUndefined();
   });
 
-  test('a comment-only run gets no widget', () => {
-    const state = stateFrom('a {>>doc note<<} b');
-    expect(criticReviewKey.getState(state)?.decorations.find() ?? []).toHaveLength(0);
-  });
-
-  test('a sub pair with trailing rationale comment KEEPS its widget', () => {
-    const state = stateFrom('a {~~old~>new~~}{>>because<<} b');
-    const runs = collectCriticRuns(state.doc);
-    expect(runs).toHaveLength(1);
-    const decos = criticReviewKey.getState(state)?.decorations.find() ?? [];
-    expect(decos).toHaveLength(1);
-    expect(decos[0]?.from).toBe(runs[0]?.to as number);
-  });
-
-  test('a bare highlight run (no comment → no sidebar card) keeps its widget', () => {
-    const state = stateFrom('a {==hl==} b');
-    expect(criticReviewKey.getState(state)?.decorations.find() ?? []).toHaveLength(1);
+  test('delRanges cover every criticDel text range', () => {
+    const state = stateFrom('{--a--} mid {~~old~>new~~}');
+    const pluginState = criticReviewKey.getState(state);
+    // One range for {--a--}, one for the del half of the substitution.
+    expect(pluginState?.delRanges).toHaveLength(2);
   });
 
   test('selection-only transactions keep the previous plugin state object', () => {

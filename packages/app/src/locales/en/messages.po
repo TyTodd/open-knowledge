@@ -593,7 +593,7 @@ msgstr "Above"
 msgid "Accept"
 msgstr "Accept"
 
-#: src/editor/extensions/critic-review.ts
+#: src/components/CriticCommentsPanel.tsx
 msgid "Accept suggestion"
 msgstr "Accept suggestion"
 
@@ -737,6 +737,10 @@ msgstr "Add the <0>ok</0> command to your terminal"
 #: src/lib/keyboard-shortcuts.ts
 msgid "Add the next matching source selection."
 msgstr "Add the next matching source selection."
+
+#: src/components/CriticCommentsPanel.tsx
+msgid "Add:"
+msgstr "Add:"
 
 #. Subtext for the open-knowledge-write-skill skill row
 #. Subtext for the open-knowledge-write-skill skill row
@@ -2707,6 +2711,10 @@ msgstr "Edit with AI"
 msgid "edited template"
 msgstr "edited template"
 
+#: src/components/EditModeDropdown.tsx
+msgid "Editing"
+msgstr "Editing"
+
 #: src/presence/PresenceBar.tsx
 msgid "editing [[{realCurrentDoc}]]"
 msgstr "editing [[{realCurrentDoc}]]"
@@ -2714,6 +2722,10 @@ msgstr "editing [[{realCurrentDoc}]]"
 #: src/editor/extensions/RawMdxFallbackCMView.tsx
 msgid "Editing broken MDX source: {reason}"
 msgstr "Editing broken MDX source: {reason}"
+
+#: src/components/EditModeDropdown.tsx
+msgid "Editing mode"
+msgstr "Editing mode"
 
 #: src/components/EditorModeToggle.tsx
 msgid "Editor mode"
@@ -3432,6 +3444,10 @@ msgstr "Go to comment in document"
 #: src/lib/keyboard-shortcuts.ts
 msgid "Go to line"
 msgstr "Go to line"
+
+#: src/components/CriticCommentsPanel.tsx
+msgid "Go to suggestion in document"
+msgstr "Go to suggestion in document"
 
 #: src/components/DocPanel.tsx
 #: src/components/GraphPanel.tsx
@@ -4558,10 +4574,6 @@ msgstr "No changes"
 msgid "No collab server for this worktree — run <0>ok start</0> here, or reopen the project."
 msgstr "No collab server for this worktree — run <0>ok start</0> here, or reopen the project."
 
-#: src/components/CriticCommentsPanel.tsx
-msgid "No comments in this document."
-msgstr "No comments in this document."
-
 #: src/components/SkillRow.tsx
 msgid "No description yet — add one so agents know when to use this skill."
 msgstr "No description yet — add one so agents know when to use this skill."
@@ -4750,6 +4762,10 @@ msgstr "No skills yet."
 msgid "No starter packs available."
 msgstr "No starter packs available."
 
+#: src/components/CriticCommentsPanel.tsx
+msgid "No suggestions or comments in this document."
+msgstr "No suggestions or comments in this document."
+
 #: src/components/CommandPalette.tsx
 msgid "No tags match \"{tagListQuery}\"."
 msgstr "No tags match \"{tagListQuery}\"."
@@ -4875,11 +4891,6 @@ msgstr "On"
 #: src/components/settings/SearchSection.tsx
 msgid "On — your search queries and the text of matching pages are sent to your embeddings provider (OpenAI by default) to compute embeddings."
 msgstr "On — your search queries and the text of matching pages are sent to your embeddings provider (OpenAI by default) to compute embeddings."
-
-#. placeholder {0}: card.contextText
-#: src/components/CriticCommentsPanel.tsx
-msgid "On suggestion: “{0}”"
-msgstr "On suggestion: “{0}”"
 
 #. Next step for a Cursor project MCP row — Cursor leaves project servers disabled
 #: src/components/settings/ProjectAiToolsSection.tsx
@@ -5698,7 +5709,7 @@ msgstr "Reject"
 msgid "Reject comment"
 msgstr "Reject comment"
 
-#: src/editor/extensions/critic-review.ts
+#: src/components/CriticCommentsPanel.tsx
 msgid "Reject suggestion"
 msgstr "Reject suggestion"
 
@@ -5905,6 +5916,10 @@ msgstr "Replace key"
 msgid "Replace the active match from the replace field."
 msgstr "Replace the active match from the replace field."
 
+#: src/components/CriticCommentsPanel.tsx
+msgid "Replace:"
+msgstr "Replace:"
+
 #: src/components/settings/AccountSection.tsx
 msgid "Repositories you've already cloned may keep syncing through git's own saved credentials, even after you disconnect."
 msgstr "Repositories you've already cloned may keep syncing through git's own saved credentials, even after you disconnect."
@@ -6088,8 +6103,8 @@ msgid "Review conflicts"
 msgstr "Review conflicts"
 
 #: src/components/CriticReviewBadge.tsx
-msgid "Review suggested changes (jump to next)"
-msgstr "Review suggested changes (jump to next)"
+msgid "Review suggested changes"
+msgstr "Review suggested changes"
 
 #: src/editor/slash-command/items.tsx
 msgid "Role"
@@ -6835,6 +6850,10 @@ msgstr "Subscribing..."
 #: src/components/SubscribeForm.tsx
 msgid "Subscriptions aren't available right now."
 msgstr "Subscriptions aren't available right now."
+
+#: src/components/EditModeDropdown.tsx
+msgid "Suggesting"
+msgstr "Suggesting"
 
 #: src/lib/keyboard-shortcuts.ts
 msgid "Suggestion menu navigation"
