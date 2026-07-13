@@ -654,6 +654,10 @@ msgstr "Activity"
 msgid "Add"
 msgstr "Add"
 
+#: src/lib/keyboard-shortcuts.ts
+msgid "Add a comment anchored to the selected text."
+msgstr "Add a comment anchored to the selected text."
+
 #: src/components/settings/EmbeddingsKeySection.tsx
 msgid "Add a key"
 msgstr "Add a key"
@@ -1524,6 +1528,7 @@ msgid "Comment"
 msgstr "Comment"
 
 #: src/editor/bubble-menu/CriticCommentBubbleButton.tsx
+#: src/lib/keyboard-shortcuts.ts
 msgid "Comment on selection"
 msgstr "Comment on selection"
 

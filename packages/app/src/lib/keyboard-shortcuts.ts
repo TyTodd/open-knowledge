@@ -493,6 +493,26 @@ const KEYBOARD_SHORTCUT_DEFINITIONS = [
     ],
   },
   {
+    // Same capture-phase claim pattern as `edit-with-ai`, but bound in BOTH
+    // editors: the WYSIWYG path opens the bubble menu's comment compose card
+    // (CriticCommentBubbleButton); the source editor wraps the selection as a
+    // `{==sel==}{>><<}` CriticMarkup scaffold with the caret in the note.
+    // Option chords alter `event.key` on macOS, so match on `code` — the
+    // ⌥⌘S / ⌥⌘B family convention, extra-modifier tolerance included.
+    id: 'comment-on-selection',
+    category: 'general',
+    title: msg`Comment on selection`,
+    description: msg`Add a comment anchored to the selected text.`,
+    scope: msg`Editor selection`,
+    bindings: [
+      {
+        mac: '⌥⌘ M',
+        windowsLinux: 'Ctrl Alt M',
+        match: { code: 'KeyM', anyMod: true, altKey: true, allowExtraModifiers: true },
+      },
+    ],
+  },
+  {
     id: 'history-undo-redo',
     category: 'wysiwyg',
     title: msg`Undo or redo`,
