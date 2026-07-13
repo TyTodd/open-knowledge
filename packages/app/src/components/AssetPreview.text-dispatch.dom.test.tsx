@@ -43,6 +43,13 @@ mock.module('@/lib/config-provider', () => ({
   }),
 }));
 
+// The artifact-manifest hook is react-query-backed and throws without a
+// QueryClientProvider — stub the empty view (no fixture here is mapped to a
+// renderer, so the artifact branch stays unmounted).
+mock.module('@/lib/artifacts-manifest-fetch', () => ({
+  useArtifactManifest: () => ({ renderers: new Map(), error: null }),
+}));
+
 const { AssetPreview } = await import('./AssetPreview.tsx');
 
 describe('AssetPreview — text-viewer dispatch', () => {

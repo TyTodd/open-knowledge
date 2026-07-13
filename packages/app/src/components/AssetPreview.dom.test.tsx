@@ -28,6 +28,16 @@ import {
 mock.module('@lingui/react/macro', () => ({
   Trans: ({ children }: { children: ReactNode }) => <>{children}</>,
   useLingui: () => ({ t: renderLinguiTemplate }),
+  // ArtifactViewer's import graph reaches Plural users — the module mock
+  // must provide it or their import fails at load.
+  Plural: ({ children }: { children?: ReactNode }) => children ?? null,
+}));
+
+// The artifact-manifest hook is react-query-backed and throws without a
+// QueryClientProvider — stub the empty view (no fixture here is mapped to a
+// renderer, so the artifact branch stays unmounted).
+mock.module('@/lib/artifacts-manifest-fetch', () => ({
+  useArtifactManifest: () => ({ renderers: new Map(), error: null }),
 }));
 
 // The asset view hosts the NotInSidebarIndicator, whose config hook throws
