@@ -98,6 +98,12 @@ export function SystemDocSubscriber() {
         void queryClient.invalidateQueries({ queryKey: ['orphans'] });
         void queryClient.invalidateQueries({ queryKey: ['hubs'] });
       }
+      // The artifacts manifest lives at `.ok/artifacts/manifest.json`; any file
+      // write fires the `files` derived-view channel, so re-read the mapping so
+      // a newly-linked (or unlinked) renderer takes effect without a reload.
+      if (channels.includes('files')) {
+        void queryClient.invalidateQueries({ queryKey: ['artifacts-manifest'] });
+      }
     });
 
     // Track first-sync vs subsequent-sync via the shared

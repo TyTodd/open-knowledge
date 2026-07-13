@@ -1,6 +1,7 @@
 import { type InlineAssetMediaKind, toDesktopAssetHref } from '@inkeep/open-knowledge-core';
 import { Trans } from '@lingui/react/macro';
 import { useState } from 'react';
+import { ArtifactViewer } from '@/components/ArtifactViewer';
 import { MermaidFileViewer } from '@/components/MermaidFileViewer';
 import { NotInSidebarIndicator } from '@/components/NotInSidebarIndicator';
 import { TextViewer } from '@/components/TextViewer';
@@ -8,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { LoadingImage } from '@/components/ui/loading-image';
 import { dispatchAssetClick } from '@/editor/asset-dispatch';
 import { Pdf } from '@/editor/components/Pdf';
+import { useArtifactManifest } from '@/lib/artifacts-manifest-fetch';
 
 interface AssetPreviewProps {
   assetPath: string;
@@ -70,10 +72,22 @@ function AssetPreviewBody({ assetPath, mediaKind }: AssetPreviewProps) {
   const rawExtension = fileName.includes('.') ? (fileName.split('.').pop() ?? '') : '';
   const extension = rawExtension.length > 0 ? rawExtension.toUpperCase() : 'FILE';
 
+  // Artifacts: a data file (.json/.csv) mapped to a renderer in
+  // `.ok/artifacts/manifest.json` opens through its custom renderer with
+  // two-way sync — unless the user forced the raw text view. Checked before
+  // the mediaKind switch so a mapped `.json` (mediaKind 'text') renders
+  // through its artifact rather than the read-only TextViewer.
+  const artifactManifest = useArtifactManifest();
+  const rendererPath = artifactManifest.renderers.get(assetPath);
+
   // Effective dispatch — `forceText` wins over the natural `mediaKind`
   // so the user can override an image / video / pdf / no-viewer asset
   // into the text-editor pane and back via the assetPath-keyed reset.
   const effectiveMediaKind: InlineAssetMediaKind | null = forceText ? 'text' : mediaKind;
+
+  if (!forceText && rendererPath !== undefined) {
+    return <ArtifactViewer key={assetPath} assetPath={assetPath} rendererPath={rendererPath} />;
+  }
 
   // PDFs render edge-to-edge via the bundled `<Pdf>` viewer — toolbar +
   // page-scroll fill the available height. `fillContainer` makes the

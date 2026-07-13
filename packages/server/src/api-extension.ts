@@ -2812,6 +2812,17 @@ function applyDiskEventToLiveAllFilesIndex(
   }
 }
 
+/** Request/response schemas for `POST /api/artifacts/write` (renderer file writes). */
+const ArtifactWriteRequestSchema = z.object({
+  /** Project-relative path of the file to write. */
+  path: z.string(),
+  /** UTF-8 text content to write. */
+  content: z.string(),
+});
+const ArtifactWriteSuccessSchema = z.object({
+  path: z.string(),
+});
+
 export function createApiExtension(options: ApiExtensionOptions): Extension {
   const {
     hocuspocus,
@@ -9136,6 +9147,70 @@ export function createApiExtension(options: ApiExtensionOptions): Extension {
       }
     },
     { handler: 'artifact-renderer', method: 'GET', skipBodyParse: true },
+  );
+
+  // Repo-wide file writes on behalf of a renderer's `ok.writeFile` bridge call.
+  // Path-guarded (realpath + within contentDir) and reserved-path blocked
+  // (`.ok`/`.git`, synthetic folders). The write lands on disk; the file-watcher
+  // then propagates it into any OPEN doc live via the existing disk→doc legs
+  // (markdown → applyExternalChange, artifact data → applyExternalArtifactDataChange),
+  // so open editors update without this endpoint touching the CRDT directly.
+  const ARTIFACT_WRITE_MAX_BYTES = 5 * 1024 * 1024; // 5 MiB
+  const handleArtifactWrite = withValidation(
+    ArtifactWriteRequestSchema,
+    async (_req, res, body) => {
+      try {
+        const relPath = body.path;
+        if (relPath.includes('\0') || relPath.length === 0) {
+          errorResponse(res, 400, 'urn:ok:error:invalid-request', 'Invalid path.', {
+            handler: 'artifact-write',
+          });
+          return;
+        }
+        if (isReservedProjectStatePath(relPath) || isReservedSyntheticFolderPath(relPath)) {
+          errorResponse(res, 400, 'urn:ok:error:invalid-request', 'Path is reserved.', {
+            handler: 'artifact-write',
+          });
+          return;
+        }
+        if (Buffer.byteLength(body.content, 'utf-8') > ARTIFACT_WRITE_MAX_BYTES) {
+          errorResponse(res, 413, 'urn:ok:error:payload-too-large', 'Content exceeds cap.', {
+            handler: 'artifact-write',
+          });
+          return;
+        }
+        const resolvedContentDir = realpathSync(contentDir);
+        const targetPath = resolve(resolvedContentDir, relPath);
+        if (!isWithinContentDir(targetPath, resolvedContentDir)) {
+          errorResponse(res, 400, 'urn:ok:error:invalid-request', 'Path escapes project.', {
+            handler: 'artifact-write',
+          });
+          return;
+        }
+        // Symlink-escape guard: if the parent dir exists, canonicalize it and
+        // re-check containment before writing through a possibly-symlinked dir.
+        const parentDir = dirname(targetPath);
+        if (existsSync(parentDir)) {
+          const canonicalParent = realpathSync(parentDir);
+          if (!isWithinContentDir(canonicalParent, resolvedContentDir)) {
+            errorResponse(res, 400, 'urn:ok:error:invalid-request', 'Path escapes project.', {
+              handler: 'artifact-write',
+            });
+            return;
+          }
+        } else {
+          tracedMkdirSync(parentDir, { recursive: true });
+        }
+        tracedWriteFileSync(targetPath, body.content, 'utf-8');
+        successResponse(res, 200, ArtifactWriteSuccessSchema, { path: relPath }, {});
+      } catch (e) {
+        errorResponse(res, 500, 'urn:ok:error:internal-server-error', 'Internal server error.', {
+          handler: 'artifact-write',
+          cause: e,
+        });
+      }
+    },
+    { handler: 'artifact-write', method: 'POST' },
   );
 
   /** 24h in milliseconds — rescue buffers older than this are excluded/cleaned. */
@@ -17530,6 +17605,7 @@ export function createApiExtension(options: ApiExtensionOptions): Extension {
     '/api/asset-text': handleAssetText,
     '/api/artifacts/manifest': handleArtifactsManifest,
     '/api/artifact-renderer': handleArtifactRenderer,
+    '/api/artifacts/write': handleArtifactWrite,
     '/api/document': handleDocumentRead,
     '/api/documents': handleDocumentList,
     '/api/backlinks': handleBacklinks,
@@ -17635,6 +17711,7 @@ export function createApiExtension(options: ApiExtensionOptions): Extension {
     '/api/rename-path',
     '/api/delete-path',
     '/api/trash/cleanup',
+    '/api/artifacts/write',
     '/api/agent-write',
     '/api/agent-write-md',
     '/api/frontmatter-patch',
