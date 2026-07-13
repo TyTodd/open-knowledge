@@ -157,6 +157,32 @@ export function buildCommentRemovalTr(
 }
 
 /**
+ * Build the text-edit transaction for the comment atom at `pos`, or null when
+ * no comment atom lives there (stale card), the trimmed body is empty (an
+ * empty `{>><<}` is a degenerate tag — reject it as compose does), or the text
+ * is unchanged (a no-op edit). Rewrites ONLY the atom's `text` attr; the
+ * highlight anchor and run structure are untouched (unlike removal). One local
+ * transaction (one undo step, one Yjs sync unit), tagged with the
+ * `criticReviewKey` meta so the read-only-red filterTransaction lets it
+ * through when the run abuts critic-del content.
+ */
+export function buildCommentEditTr(
+  state: EditorState,
+  pos: number,
+  text: string,
+): Transaction | null {
+  const node = state.doc.nodeAt(pos);
+  if (node?.type.name !== CRITIC_PM_NAMES.comment) return null;
+  const body = text.trim();
+  if (body === '') return null;
+  if (body === String(node.attrs.text ?? '')) return null;
+  const tr = state.tr;
+  tr.setNodeMarkup(pos, undefined, { ...node.attrs, text: body });
+  tr.setMeta(criticReviewKey, { action: 'edit-comment' } satisfies CriticReviewMeta);
+  return tr;
+}
+
+/**
  * Doc→sidebar navigation target: the FIRST comment atom in the run
  * containing `pos`, or null when `pos` sits outside every run or its run
  * carries no comment (bare highlights and plain suggestions don't navigate —

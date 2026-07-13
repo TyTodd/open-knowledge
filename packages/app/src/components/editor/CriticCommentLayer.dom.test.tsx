@@ -1,11 +1,12 @@
 /**
  * CriticCommentLayer — DOM-tier tests (jsdom preload via `bun run
  * test:dom`) for the doc→sidebar navigation delegation: clicking text
- * carrying the criticHighlight mark raises a comment-focus request
+ * carrying the criticHighlight mark (a comment anchor) or a suggestion's
+ * criticAdd/criticDel mark raises a comment-focus request
  * (critic-comment-events) and a doc-panel tab request for the Comments tab
- * (doc-panel-events); clicks on bare highlights, plain suggestions, and
- * plain text raise nothing. The layer renders no DOM of its own — the
- * floating view card is retired in favor of the Comments sidebar.
+ * (doc-panel-events); clicks on bare highlights and plain text raise nothing.
+ * The layer renders no DOM of its own — the floating view card is retired in
+ * favor of the Comments sidebar.
  */
 
 import { afterEach, describe, expect, test } from 'bun:test';
@@ -108,14 +109,33 @@ describe('CriticCommentLayer — doc→sidebar navigation', () => {
     requests.dispose();
   });
 
-  test('plain text and suggestion marks do not navigate', () => {
-    const editor = mountEditor('<p>plain <span data-critic-add>green</span> text</p>');
+  test('plain text does not navigate', () => {
+    const editor = mountEditor('<p>plain text only</p>');
     renderLayer(editor);
     const requests = captureRequests();
     fireEvent.click(editor.view.dom.querySelector('p') as Element);
-    fireEvent.click(editor.view.dom.querySelector('[data-critic-add]') as Element);
     expect(requests.tabs).toHaveLength(0);
     expect(requests.focus).toHaveLength(0);
+    requests.dispose();
+  });
+
+  test('clicking a suggestion mark requests the Comments tab + focus inside its run', () => {
+    const editor = mountEditor('<p>plain <span data-critic-add>green</span> text</p>');
+    renderLayer(editor);
+    const requests = captureRequests();
+
+    const added = editor.view.dom.querySelector('[data-critic-add]');
+    expect(added).not.toBeNull();
+    fireEvent.click(added as Element);
+
+    expect(requests.tabs).toEqual(['comments']);
+    expect(requests.focus).toHaveLength(1);
+    expect(requests.focus[0]?.docName).toBe(DOC_NAME);
+    // The requested position lands inside the suggestion run (its start), so
+    // the panel focuses the run's suggestion card by containment.
+    const navPos = requests.focus[0]?.pos as number;
+    const added2 = editor.state.doc.nodeAt(navPos);
+    expect(added2?.marks.some((m) => m.type.name === 'criticAdd')).toBe(true);
     requests.dispose();
   });
 

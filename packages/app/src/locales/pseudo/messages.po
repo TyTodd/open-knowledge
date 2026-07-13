@@ -1186,6 +1186,7 @@ msgstr ""
 #: src/components/CloneDialog.tsx
 #: src/components/ConsentDialogBody.tsx
 #: src/components/CreateProjectDialog.tsx
+#: src/components/CriticCommentsPanel.tsx
 #: src/components/DeleteConfirmationDialog.tsx
 #: src/components/editor/CriticCommentPopover.tsx
 #: src/components/EnableSyncConfirmDialog.tsx
@@ -2684,6 +2685,10 @@ msgstr ""
 
 #: src/components/PropertyWidgets.tsx
 msgid "Edit {keyName}"
+msgstr ""
+
+#: src/components/CriticCommentsPanel.tsx
+msgid "Edit comment"
 msgstr ""
 
 #: src/editor/extensions/InternalLinkPropPanel.tsx
@@ -5709,10 +5714,6 @@ msgid "Reject"
 msgstr ""
 
 #: src/components/CriticCommentsPanel.tsx
-msgid "Reject comment"
-msgstr ""
-
-#: src/components/CriticCommentsPanel.tsx
 msgid "Reject suggestion"
 msgstr ""
 
@@ -6138,6 +6139,7 @@ msgid "Sandboxed HTML embed — write HTML, see the rendered preview live."
 msgstr ""
 
 #: src/components/AuthModal.tsx
+#: src/components/CriticCommentsPanel.tsx
 #: src/components/editor/CriticCommentPopover.tsx
 #: src/components/settings/EmbeddingsKeySection.tsx
 #: src/editor/components/CodePreviewEditModal.tsx

@@ -1,8 +1,9 @@
 /**
- * CriticCommentLayer — doc→sidebar click navigation for CriticMarkup
- * comments. Clicking text carrying the `criticHighlight` mark (or, in
- * principle, the invisible `criticComment` atom itself) opens the doc
- * panel's Comments tab and focuses the matching card:
+ * CriticCommentLayer — doc→sidebar click navigation for CriticMarkup.
+ * Clicking text carrying the `criticHighlight` mark (a comment anchor), the
+ * invisible `criticComment` atom itself, or a suggestion's `criticAdd` /
+ * `criticDel` mark opens the doc panel's Comments tab and focuses the matching
+ * card (comment cards by atom position, suggestion cards by run containment):
  *   - `requestCommentFocus` (critic-comment-events.ts) carries the target
  *     atom's position for CriticCommentsPanel to match, scroll to, and
  *     focus;
@@ -14,11 +15,13 @@
  * the sidebar; the compose card moved to CriticCommentBubbleButton.
  *
  * Mounted inside `TiptapEditorChrome`'s wrapper. The bubble-phase `click`
- * listener on `view.dom` resolves the nearest `[data-critic-highlight]` /
- * `[data-critic-comment]` ancestor to a PM position and asks
- * `findCommentPosForNavigation` for the owning run's first comment atom —
- * bare highlights and plain suggestion runs have no card, so they don't
- * navigate. A container-level listener (not a PM click prop) because
+ * listener on `view.dom` resolves the nearest critic ancestor
+ * (`[data-critic-highlight]` / `[data-critic-comment]` / `[data-critic-add]` /
+ * `[data-critic-del]`) to a PM position and asks `findCommentPosForNavigation`
+ * (owning run's first comment atom) then `findSuggestionPosForNavigation`
+ * (owning suggestion run) for a focus target — bare highlights and non-critic
+ * text resolve to neither, so they don't navigate. A container-level listener
+ * (not a PM click prop) because
  * NodeView/mark-origin events may be swallowed by PM's own handling paths —
  * the plain DOM event still bubbles to `view.dom`. Coexists with
  * `interaction-layer.tsx` (capture-phase, `data-mark-id`/`data-node-id` only
@@ -32,6 +35,7 @@ import { useEffect } from 'react';
 import { requestCommentFocus } from '@/components/critic-comment-events';
 import { requestDocPanelTab } from '@/components/doc-panel-events';
 import { findCommentPosForNavigation } from '@/editor/extensions/critic-comment-cards';
+import { findSuggestionPosForNavigation } from '@/editor/extensions/critic-suggestion-cards';
 import { getEditorDocName } from '@/editor/extensions/doc-context';
 import { getEditorView } from '@/editor/utils/get-editor-view';
 
@@ -83,20 +87,28 @@ export function CriticCommentLayer({ editor, isSourceMode }: CriticCommentLayerP
     const onClick = (event: MouseEvent) => {
       const target = event.target;
       if (!(target instanceof Element)) return;
-      const el = target.closest('[data-critic-highlight], [data-critic-comment]');
+      const el = target.closest(
+        '[data-critic-highlight], [data-critic-comment], [data-critic-add], [data-critic-del]',
+      );
       if (!el || !attachedDom?.contains(el)) return;
       const view = getEditorView(editor);
       if (!view) return;
       const pos = clickedCriticPos(view, el);
       if (pos === null) return;
-      const commentPos = findCommentPosForNavigation(view.state.doc, pos);
-      if (commentPos === null) return;
+      // Comment anchors resolve to their comment atom; suggestion marks
+      // (add/del) resolve to their run — both focus a card in the sidebar.
+      // Bare highlights and non-critic text resolve to neither and don't
+      // navigate.
+      const navPos =
+        findCommentPosForNavigation(view.state.doc, pos) ??
+        findSuggestionPosForNavigation(view.state.doc, pos);
+      if (navPos === null) return;
       const docName = getEditorDocName(editor);
       if (docName === null) return;
       // Focus request FIRST (pending slot), then the tab request that mounts
       // the panel which consumes it — order is safe either way, but this
       // reads as cause → effect.
-      requestCommentFocus({ docName, pos: commentPos });
+      requestCommentFocus({ docName, pos: navPos });
       requestDocPanelTab('comments');
     };
     const attach = () => {

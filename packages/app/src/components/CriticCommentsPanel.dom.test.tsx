@@ -8,8 +8,10 @@
  *   - SUGGESTION cards (Replace:/Add: diff) with ✓ accept / ✗ reject applying
  *     the run transforms (needs the CriticReview plugin, which owns the run
  *     state dispatchCriticAction reads);
- *   - COMMENT cards with ✓ resolve / ✗ reject;
- *   - merged, document-order list; card-click caret parking; doc-click focus.
+ *   - COMMENT cards with ✓ resolve and a ✎ edit toggle (rewrites the atom's
+ *     text in place; no reject);
+ *   - merged, document-order list; card-click caret parking; doc-click focus
+ *     for both comment atoms and suggestion runs.
  */
 
 import { afterEach, describe, expect, mock, test } from 'bun:test';
@@ -35,6 +37,7 @@ import { registerEditor, unregisterEditor } from '@/editor/active-editor';
 import { mountLightEditor } from '@/editor/editor-rig.test-helper';
 import { collectCriticCommentCards } from '@/editor/extensions/critic-comment-cards';
 import { CriticReview } from '@/editor/extensions/critic-review';
+import { collectCriticSuggestionCards } from '@/editor/extensions/critic-suggestion-cards';
 import { CriticCommentsPanel } from './CriticCommentsPanel';
 
 const DOC_NAME = 'notes/comments-panel.md';
@@ -197,7 +200,7 @@ describe('CriticCommentsPanel — suggestion accept / reject', () => {
   });
 });
 
-describe('CriticCommentsPanel — comment resolve / reject', () => {
+describe('CriticCommentsPanel — comment resolve / edit', () => {
   test('✓ resolve deletes the atom AND unwraps the paired highlight (text kept)', () => {
     const editor = mountRegisteredEditor(
       '<p>intro <span data-critic-highlight>anchor</span><span data-critic-comment="note"></span> outro</p>',
@@ -214,19 +217,73 @@ describe('CriticCommentsPanel — comment resolve / reject', () => {
     expect(commentCards()).toHaveLength(0);
   });
 
-  test('✗ reject has the same tag-removal semantics via its own handler', () => {
+  test('there is no reject button on a comment card', () => {
+    mountRegisteredEditor(
+      '<p>intro <span data-critic-highlight>anchor</span><span data-critic-comment="note"></span> outro</p>',
+    );
+    renderPanel();
+    const card = commentCards()[0] as HTMLElement;
+    expect(card.querySelector('[data-testid="comment-reject-button"]')).toBeNull();
+    expect(card.querySelector('[data-testid="comment-edit-button"]')).not.toBeNull();
+  });
+
+  test('✎ edit rewrites the comment text in place (highlight anchor untouched)', () => {
     const editor = mountRegisteredEditor(
       '<p>intro <span data-critic-highlight>anchor</span><span data-critic-comment="note"></span> outro</p>',
     );
     renderPanel();
 
     act(() => {
-      fireEvent.click(within(commentCards()[0] as HTMLElement, 'comment-reject-button'));
+      fireEvent.click(within(commentCards()[0] as HTMLElement, 'comment-edit-button'));
+    });
+    // The read-mode text is replaced by the edit form.
+    const form = document.querySelector('[data-testid="comment-edit-form"]');
+    expect(form).not.toBeNull();
+    const input = form?.querySelector<HTMLTextAreaElement>('[data-testid="comment-edit-input"]');
+    expect(input?.value).toBe('note');
+
+    act(() => {
+      fireEvent.change(input as HTMLTextAreaElement, { target: { value: 'sharper note' } });
+      fireEvent.click(
+        form?.querySelector('[data-testid="comment-edit-save"]') as HTMLButtonElement,
+      );
     });
 
-    expect(editor.state.doc.textContent).toBe('intro anchor outro');
-    expect(editor.view.dom.querySelector('[data-critic-comment]')).toBeNull();
-    expect(commentCards()).toHaveLength(0);
+    // The atom's text changed; the highlight anchor and its text remain.
+    const card = commentCards()[0] as HTMLElement;
+    expect(within(card, 'comment-text').textContent).toBe('sharper note');
+    expect(editor.view.dom.querySelector('[data-critic-highlight]')?.textContent).toBe('anchor');
+    expect(
+      editor.view.dom.querySelector('[data-critic-comment]')?.getAttribute('data-critic-comment'),
+    ).toBe('sharper note');
+  });
+
+  test('✎ edit → Cancel discards the draft and leaves the comment unchanged', () => {
+    const editor = mountRegisteredEditor(
+      '<p>intro <span data-critic-highlight>anchor</span><span data-critic-comment="note"></span> outro</p>',
+    );
+    renderPanel();
+
+    act(() => {
+      fireEvent.click(within(commentCards()[0] as HTMLElement, 'comment-edit-button'));
+    });
+    const form = document.querySelector('[data-testid="comment-edit-form"]');
+    act(() => {
+      fireEvent.change(
+        form?.querySelector('[data-testid="comment-edit-input"]') as HTMLTextAreaElement,
+        { target: { value: 'discard me' } },
+      );
+      fireEvent.click(
+        form?.querySelector('[data-testid="comment-edit-cancel"]') as HTMLButtonElement,
+      );
+    });
+
+    const card = commentCards()[0] as HTMLElement;
+    expect(within(card, 'comment-text').textContent).toBe('note');
+    expect(card.querySelector('[data-testid="comment-edit-form"]')).toBeNull();
+    expect(
+      editor.view.dom.querySelector('[data-critic-comment]')?.getAttribute('data-critic-comment'),
+    ).toBe('note');
   });
 });
 
@@ -247,6 +304,20 @@ describe('CriticCommentsPanel — focus and navigation', () => {
     const cards = commentCards();
     expect(cards[1]?.getAttribute('data-focused')).toBe('true');
     expect(cards[0]?.getAttribute('data-focused')).toBeNull();
+  });
+
+  test('a focus request inside a suggestion run focuses that suggestion card', () => {
+    const editor = mountRegisteredEditor('<p>intro <span data-critic-add>added</span> outro</p>');
+    renderPanel();
+    // A position anywhere inside the add run resolves to the suggestion card.
+    const runFrom = collectCriticSuggestionCards(editor.state.doc)[0]?.runFrom;
+    if (runFrom === undefined) throw new Error('missing suggestion run');
+
+    act(() => {
+      requestCommentFocus({ docName: DOC_NAME, pos: runFrom });
+    });
+
+    expect(suggestionCards()[0]?.getAttribute('data-focused')).toBe('true');
   });
 
   test('a pending request raised BEFORE mount focuses on mount (tab-switch path)', () => {

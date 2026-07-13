@@ -91,3 +91,18 @@ export function collectCriticSuggestionCards(doc: PmNode): SuggestionCard[] {
   }
   return cards;
 }
+
+/**
+ * Doc→sidebar navigation target for a suggestion click: `run.from` (a position
+ * inside the card's run, which CriticCommentsPanel matches by run containment)
+ * when `pos` sits in a run proposing a change, else null (bare highlights,
+ * comment-only runs, and non-critic text have no suggestion card). The
+ * add/del companion to `findCommentPosForNavigation` in critic-comment-cards.
+ */
+export function findSuggestionPosForNavigation(doc: PmNode, pos: number): number | null {
+  for (const run of collectCriticRuns(doc)) {
+    if (pos < run.from || pos >= run.to) continue;
+    return runHasSuggestion(run) ? run.from : null;
+  }
+  return null;
+}

@@ -87,6 +87,25 @@ describe('CriticCommentPopover — compose', () => {
     expect(input.value).toBe('too late');
   });
 
+  test('⌘/Ctrl+Enter in the textarea submits the trimmed draft', () => {
+    const { handlers, baseElement } = renderPopover();
+    const input = query<HTMLTextAreaElement>(baseElement, 'critic-compose-input');
+    fireEvent.change(input, { target: { value: '  quick save  ' } });
+    fireEvent.keyDown(input, { key: 'Enter', metaKey: true });
+
+    expect(handlers.submitted).toEqual(['quick save']);
+    expect(handlers.closed).toBe(1);
+  });
+
+  test('⌘/Ctrl+Enter on an empty draft does nothing', () => {
+    const { handlers, baseElement } = renderPopover();
+    const input = query<HTMLTextAreaElement>(baseElement, 'critic-compose-input');
+    fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true });
+
+    expect(handlers.submitted).toHaveLength(0);
+    expect(handlers.closed).toBe(0);
+  });
+
   test('Cancel closes without submitting', () => {
     const { handlers, baseElement } = renderPopover();
     fireEvent.change(query<HTMLTextAreaElement>(baseElement, 'critic-compose-input'), {

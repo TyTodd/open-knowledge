@@ -954,7 +954,6 @@
     "MQIM_Y": ["Couldn't copy. Select the URL above to copy it manually."],
     "MTs6g3": ["Couldn't reconnect after server restart"],
     "MUBR8r": ["Rename succeeded but the tabstrip may be out of date — refresh to resync"],
-    "MUNRAw": ["Reject comment"],
     "MUrVEo": ["No recent projects."],
     "MV-Dkb": ["Found ", ["countDisplay"], " markdown files"],
     "MVxpbf": ["Find and replace"],
@@ -2210,6 +2209,7 @@
       "</0>."
     ],
     "rBc32v": ["Couldn't reach the embeddings provider — press ↵ to retry"],
+    "rF8SEQ": ["Edit comment"],
     "rFw02Q": ["Uploading ", ["keyName"]],
     "rJVoVX": ["Source find results"],
     "rNifQd": ["Remove property"],

@@ -82,6 +82,14 @@ export function CriticCommentPopover({ position, onSubmit, onClose }: CriticComm
           className="min-h-9 text-xs"
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
+          // ⌘/Ctrl+Enter saves without leaving the keyboard (the modifier
+          // keeps a bare Enter free for newlines in the note body).
+          onKeyDown={(event) => {
+            if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+              event.preventDefault();
+              submitCompose();
+            }
+          }}
           data-testid="critic-compose-input"
           // The card only opens from an explicit bubble-menu click on a
           // captured selection — focus lands where the user is about to

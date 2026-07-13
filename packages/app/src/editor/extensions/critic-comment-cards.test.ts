@@ -1,9 +1,10 @@
 /**
  * critic-comment-cards — card collection (anchored / rationale / doc-level
  * kinds), removal transforms (resolve + reject both remove tags, never
- * content, in ONE meta-tagged local transaction), and the doc-click
- * navigation resolver. Headless — pure EditorState over the shared markdown
- * schema, no view, no DOM (mirrors critic-review.test.ts).
+ * content, in ONE meta-tagged local transaction), the in-place text-edit
+ * transform, and the doc-click navigation resolver. Headless — pure
+ * EditorState over the shared markdown schema, no view, no DOM (mirrors
+ * critic-review.test.ts).
  */
 
 import { describe, expect, test } from 'bun:test';
@@ -11,6 +12,7 @@ import { MarkdownManager, sharedExtensions } from '@inkeep/open-knowledge-core';
 import { getSchema } from '@tiptap/core';
 import { EditorState } from '@tiptap/pm/state';
 import {
+  buildCommentEditTr,
   buildCommentRemovalTr,
   collectCriticCommentCards,
   findCommentPosForNavigation,
@@ -147,6 +149,47 @@ describe('buildCommentRemovalTr — resolve / reject', () => {
   test('null for a stale position (no atom there anymore)', () => {
     const state = stateFrom('intro {==anchor==}{>>note<<} outro');
     expect(buildCommentRemovalTr(state, 1, 'resolve-comment')).toBeNull();
+  });
+});
+
+describe('buildCommentEditTr — in-place text rewrite', () => {
+  test('rewrites the atom text and keeps the highlight anchor + its text', () => {
+    const state = stateFrom('intro {==anchor==}{>>note<<} outro');
+    const card = collectCriticCommentCards(state.doc)[0];
+    if (!card) throw new Error('no card');
+    const tr = buildCommentEditTr(state, card.pos, '  sharper note  ');
+    expect(tr?.getMeta(criticReviewKey)).toEqual({ action: 'edit-comment' });
+    const next = apply(state, () => tr);
+    expect(serialize(next)).toBe('intro {==anchor==}{>>sharper note<<} outro');
+  });
+
+  test('null for an empty / whitespace body (a degenerate tag)', () => {
+    const state = stateFrom('intro {==anchor==}{>>note<<} outro');
+    const card = collectCriticCommentCards(state.doc)[0];
+    if (!card) throw new Error('no card');
+    expect(buildCommentEditTr(state, card.pos, '   ')).toBeNull();
+  });
+
+  test('null for unchanged text (a no-op edit)', () => {
+    const state = stateFrom('intro {==anchor==}{>>note<<} outro');
+    const card = collectCriticCommentCards(state.doc)[0];
+    if (!card) throw new Error('no card');
+    expect(buildCommentEditTr(state, card.pos, 'note')).toBeNull();
+    // Trailing whitespace trims to the same body → still a no-op.
+    expect(buildCommentEditTr(state, card.pos, 'note  ')).toBeNull();
+  });
+
+  test('null for a stale position (no atom there anymore)', () => {
+    const state = stateFrom('intro {==anchor==}{>>note<<} outro');
+    expect(buildCommentEditTr(state, 1, 'whatever')).toBeNull();
+  });
+
+  test('edits a doc-level comment without touching surrounding text', () => {
+    const state = stateFrom('a {>>todo<<} b');
+    const card = collectCriticCommentCards(state.doc)[0];
+    if (!card) throw new Error('no card');
+    const next = apply(state, () => buildCommentEditTr(state, card.pos, 'done'));
+    expect(serialize(next)).toBe('a {>>done<<} b');
   });
 });
 

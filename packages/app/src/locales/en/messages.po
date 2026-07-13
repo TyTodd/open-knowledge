@@ -1191,6 +1191,7 @@ msgstr "Can't safely edit this tool's config"
 #: src/components/CloneDialog.tsx
 #: src/components/ConsentDialogBody.tsx
 #: src/components/CreateProjectDialog.tsx
+#: src/components/CriticCommentsPanel.tsx
 #: src/components/DeleteConfirmationDialog.tsx
 #: src/components/editor/CriticCommentPopover.tsx
 #: src/components/EnableSyncConfirmDialog.tsx
@@ -2690,6 +2691,10 @@ msgstr "Edit {0} source"
 #: src/components/PropertyWidgets.tsx
 msgid "Edit {keyName}"
 msgstr "Edit {keyName}"
+
+#: src/components/CriticCommentsPanel.tsx
+msgid "Edit comment"
+msgstr "Edit comment"
 
 #: src/editor/extensions/InternalLinkPropPanel.tsx
 msgid "Edit markdown link"
@@ -5714,10 +5719,6 @@ msgid "Reject"
 msgstr "Reject"
 
 #: src/components/CriticCommentsPanel.tsx
-msgid "Reject comment"
-msgstr "Reject comment"
-
-#: src/components/CriticCommentsPanel.tsx
 msgid "Reject suggestion"
 msgstr "Reject suggestion"
 
@@ -6143,6 +6144,7 @@ msgid "Sandboxed HTML embed — write HTML, see the rendered preview live."
 msgstr "Sandboxed HTML embed — write HTML, see the rendered preview live."
 
 #: src/components/AuthModal.tsx
+#: src/components/CriticCommentsPanel.tsx
 #: src/components/editor/CriticCommentPopover.tsx
 #: src/components/settings/EmbeddingsKeySection.tsx
 #: src/editor/components/CodePreviewEditModal.tsx

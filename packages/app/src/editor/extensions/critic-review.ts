@@ -52,7 +52,13 @@ export const criticReviewKey = new PluginKey<CriticReviewState>('criticReview');
  *  removal transforms in critic-comment-cards.ts (CriticCommentsPanel
  *  dispatches), and the compose wrap in critic-comment-compose.ts. */
 export interface CriticReviewMeta {
-  action: 'accept' | 'reject' | 'resolve-comment' | 'reject-comment' | 'add-comment';
+  action:
+    | 'accept'
+    | 'reject'
+    | 'resolve-comment'
+    | 'reject-comment'
+    | 'add-comment'
+    | 'edit-comment';
 }
 
 /** Minimal view surface the accept/reject dispatch needs — keeps it testable. */

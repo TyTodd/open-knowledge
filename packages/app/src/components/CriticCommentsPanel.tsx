@@ -5,7 +5,9 @@
  *     ("Replace: old" / "Add: new") with ✓ accept / ✗ reject. Replaces the
  *     retired inline ✓/✗ widget.
  *   - COMMENT cards (one per non-suggestion `criticComment` atom) — the
- *     context line + comment text with ✓ resolve / ✗ reject.
+ *     context line + comment text with ✓ resolve and a ✎ edit toggle
+ *     (rewrites the atom's text in place; there is no reject — dismissing a
+ *     comment IS resolving it).
  *
  * Data source is the DOC ITSELF (CriticReviewBadge precedent): the panel reads
  * the active editor's PM doc via the `active-editor` registry and derives
@@ -15,18 +17,20 @@
  *
  * Every action is ONE local transaction (Yjs-synced, natively undoable):
  * accept/reject route through `dispatchCriticAction` (resolves the card's
- * [runFrom, runTo] to the live run in plugin state); comment resolve/reject
- * through `buildCommentRemovalTr`. Clicking a card scrolls the doc to its
+ * [runFrom, runTo] to the live run in plugin state); comment resolve through
+ * `buildCommentRemovalTr`; the comment card's inline edit rewrites the atom's
+ * text through `buildCommentEditTr`. Clicking a card scrolls the doc to its
  * anchor, parks the caret there, and flashes the range (`.ok-critic-flash`).
- * Doc→sidebar focus requests (comment clicks) arrive via
- * critic-comment-events and focus the matching comment card.
+ * Doc→sidebar focus requests (comment AND suggestion clicks) arrive via
+ * critic-comment-events and focus the matching card (`matchFocusKey`).
  */
 
 import { CRITIC_PM_NAMES } from '@inkeep/open-knowledge-core';
 import { Trans, useLingui } from '@lingui/react/macro';
 import type { Editor } from '@tiptap/core';
-import { Check, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import type { EditorState, Transaction } from '@tiptap/pm/state';
+import { Check, Pencil, X } from 'lucide-react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import {
   type CriticCommentFocusRequest,
   consumePendingCommentFocusRequest,
@@ -41,11 +45,12 @@ import {
   PanelHeader,
   PanelTitle,
 } from '@/components/ui/panel';
+import { Textarea } from '@/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { getEditorForDoc, subscribeEditorRegistry } from '@/editor/active-editor';
 import {
+  buildCommentEditTr,
   buildCommentRemovalTr,
-  type CommentRemovalAction,
   type CriticCommentCard,
   collectCriticCommentCards,
 } from '@/editor/extensions/critic-comment-cards';
@@ -88,15 +93,16 @@ function scanReview(docName: string): ReviewItem[] {
   return items.sort((a, b) => a.sortPos - b.sortPos);
 }
 
-/** The comment card matching a doc-click focus request: exact atom pos first,
- *  then any card whose run contains the position. */
-function matchComment(items: readonly ReviewItem[], pos: number): CriticCommentCard | null {
-  const comments = items.filter((item) => item.type === 'comment').map((item) => item.card);
-  return (
-    comments.find((card) => card.pos === pos) ??
-    comments.find((card) => pos >= card.runFrom && pos < card.runTo) ??
-    null
-  );
+/** The review card a doc-click focus request targets, as a card key: the
+ *  comment atom at the EXACT position first (a comment click addresses its
+ *  atom), otherwise ANY card — suggestion or comment — whose run contains the
+ *  position (a suggestion click addresses a spot inside its run). Null when
+ *  nothing matches. */
+function matchFocusKey(items: readonly ReviewItem[], pos: number): string | null {
+  const exact = items.find((item) => item.type === 'comment' && item.card.pos === pos);
+  if (exact) return exact.card.key;
+  const containing = items.find((item) => pos >= item.card.runFrom && pos < item.card.runTo);
+  return containing ? containing.card.key : null;
 }
 
 /** Briefly flash the DOM element rendering doc position `pos` (guarded for
@@ -175,8 +181,7 @@ export function CriticCommentsPanel({ docName }: { docName: string }) {
       // the debounced item state may lag a beat behind it.
       const fresh = scanReview(docName);
       setItems(fresh);
-      const card = matchComment(fresh, request.pos);
-      setFocusedKey(card ? card.key : null);
+      setFocusedKey(matchFocusKey(fresh, request.pos));
     };
     const pending = consumePendingCommentFocusRequest();
     if (pending) applyRequest(pending);
@@ -216,13 +221,17 @@ export function CriticCommentsPanel({ docName }: { docName: string }) {
     setItems(scanReview(docName));
   };
 
-  const dispatchRemoval = (card: CriticCommentCard, action: CommentRemovalAction) => {
+  /** Re-validate the comment atom at `card.pos` against live state (identity,
+   *  not just node type — a peer edit may have moved a DIFFERENT comment onto
+   *  this position since the scan), then dispatch `build`'s transaction. */
+  const withLiveComment = (
+    card: CriticCommentCard,
+    build: (state: EditorState, pos: number) => Transaction | null,
+  ) => {
     const editor = liveEditor(docName);
     if (!editor) return;
     const view = getEditorView(editor);
     if (!view) return;
-    // Re-validate identity, not just node type — a peer edit may have moved a
-    // DIFFERENT comment onto this position since the last scan.
     const node = view.state.doc.nodeAt(card.pos);
     if (
       node?.type.name !== CRITIC_PM_NAMES.comment ||
@@ -231,11 +240,16 @@ export function CriticCommentsPanel({ docName }: { docName: string }) {
       setItems(scanReview(docName));
       return;
     }
-    const tr = buildCommentRemovalTr(view.state, card.pos, action);
-    if (!tr) return;
-    view.dispatch(tr);
+    const tr = build(view.state, card.pos);
+    if (tr) view.dispatch(tr);
     setItems(scanReview(docName));
   };
+
+  const resolveComment = (card: CriticCommentCard) =>
+    withLiveComment(card, (state, pos) => buildCommentRemovalTr(state, pos, 'resolve-comment'));
+
+  const editComment = (card: CriticCommentCard, text: string) =>
+    withLiveComment(card, (state, pos) => buildCommentEditTr(state, pos, text));
 
   return (
     <Panel aria-label={t`Comments`} data-testid="critic-comments-panel">
@@ -267,8 +281,8 @@ export function CriticCommentsPanel({ docName }: { docName: string }) {
                   key={item.card.key}
                   card={item.card}
                   focused={item.card.key === focusedKey}
-                  onResolve={() => dispatchRemoval(item.card, 'resolve-comment')}
-                  onReject={() => dispatchRemoval(item.card, 'reject-comment')}
+                  onResolve={() => resolveComment(item.card)}
+                  onEdit={(text) => editComment(item.card, text)}
                   onJump={() => jumpTo(item.card.key, item.card.runFrom)}
                 />
               ),
@@ -280,7 +294,41 @@ export function CriticCommentsPanel({ docName }: { docName: string }) {
   );
 }
 
-/** ✓ accept / ✗ reject icon buttons shared by both card kinds. */
+/** A single tooltip'd ghost icon button in a card's top-right action cluster. */
+function IconAction({
+  label,
+  testId,
+  className,
+  onClick,
+  children,
+}: {
+  label: string;
+  testId: string;
+  className?: string;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          className={className}
+          aria-label={label}
+          data-testid={testId}
+          onClick={onClick}
+        >
+          {children}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom">{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** ✓ accept / ✗ reject icon buttons for suggestion cards. */
 function ReviewActions({
   onAccept,
   onReject,
@@ -298,38 +346,22 @@ function ReviewActions({
 }) {
   return (
     <div className="absolute top-1.5 right-1.5 flex items-center gap-0.5">
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            className="text-emerald-600 hover:text-emerald-600 dark:text-emerald-400"
-            aria-label={acceptLabel}
-            data-testid={acceptTestId}
-            onClick={onAccept}
-          >
-            <Check className="size-3.5" aria-hidden="true" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom">{acceptLabel}</TooltipContent>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            className="text-red-600 hover:text-red-600 dark:text-red-400"
-            aria-label={rejectLabel}
-            data-testid={rejectTestId}
-            onClick={onReject}
-          >
-            <X className="size-3.5" aria-hidden="true" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom">{rejectLabel}</TooltipContent>
-      </Tooltip>
+      <IconAction
+        label={acceptLabel}
+        testId={acceptTestId}
+        onClick={onAccept}
+        className="text-emerald-600 hover:text-emerald-600 dark:text-emerald-400"
+      >
+        <Check className="size-3.5" aria-hidden="true" />
+      </IconAction>
+      <IconAction
+        label={rejectLabel}
+        testId={rejectTestId}
+        onClick={onReject}
+        className="text-red-600 hover:text-red-600 dark:text-red-400"
+      >
+        <X className="size-3.5" aria-hidden="true" />
+      </IconAction>
     </div>
   );
 }
@@ -411,20 +443,47 @@ function SuggestionReviewCard({
   );
 }
 
+function CommentContext({ card }: { card: CriticCommentCard }) {
+  return (
+    <span
+      className="line-clamp-2 min-w-0 text-[11px] text-muted-foreground"
+      data-testid="comment-context"
+    >
+      {card.contextKind === 'document' ? <Trans>Whole document</Trans> : <>“{card.contextText}”</>}
+    </span>
+  );
+}
+
 function CommentReviewCard({
   card,
   focused,
   onResolve,
-  onReject,
+  onEdit,
   onJump,
 }: {
   card: CriticCommentCard;
   focused: boolean;
   onResolve: () => void;
-  onReject: () => void;
+  /** Commit an edited body (already the raw draft; the builder trims and
+   *  no-ops unchanged/empty text). */
+  onEdit: (text: string) => void;
   onJump: () => void;
 }) {
   const { t } = useLingui();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(card.text);
+
+  const startEditing = () => {
+    setDraft(card.text);
+    setEditing(true);
+  };
+  const saveEditing = () => {
+    if (draft.trim() !== '') onEdit(draft);
+    // A committed edit changes the card key (pos:text) and remounts this card
+    // fresh in read mode; a no-op edit leaves it here, so drop edit mode too.
+    setEditing(false);
+  };
+
   return (
     <li
       data-review-key={card.key}
@@ -436,39 +495,85 @@ function CommentReviewCard({
         focused && 'ring-2 ring-ring',
       )}
     >
-      <ReviewActions
-        onAccept={onResolve}
-        onReject={onReject}
-        acceptLabel={t`Resolve comment`}
-        rejectLabel={t`Reject comment`}
-        acceptTestId="comment-resolve-button"
-        rejectTestId="comment-reject-button"
-      />
-      <Button
-        type="button"
-        variant="ghost"
-        aria-label={t`Go to comment in document`}
-        data-testid="comment-jump-button"
-        onClick={onJump}
-        className="flex h-auto w-full flex-col items-start gap-1 rounded-md px-2.5 py-2 pr-16 text-left whitespace-normal"
-      >
-        <span
-          className="line-clamp-2 min-w-0 text-[11px] text-muted-foreground"
-          data-testid="comment-context"
-        >
-          {card.contextKind === 'document' ? (
-            <Trans>Whole document</Trans>
-          ) : (
-            <>“{card.contextText}”</>
-          )}
-        </span>
-        <span
-          className="min-w-0 whitespace-pre-wrap text-xs text-foreground"
-          data-testid="comment-text"
-        >
-          {card.text}
-        </span>
-      </Button>
+      {editing ? (
+        <div className="flex flex-col gap-2 px-2.5 py-2" data-testid="comment-edit-form">
+          <CommentContext card={card} />
+          <Textarea
+            aria-label={t`Edit comment`}
+            className="min-h-9 text-xs"
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+                event.preventDefault();
+                saveEditing();
+              } else if (event.key === 'Escape') {
+                event.preventDefault();
+                setEditing(false);
+              }
+            }}
+            data-testid="comment-edit-input"
+            // The user just clicked Edit to type here — focus belongs in the
+            // field (the compose card's textarea autofocuses on the same basis).
+            autoFocus
+          />
+          <div className="flex items-center justify-end gap-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setEditing(false)}
+              data-testid="comment-edit-cancel"
+            >
+              <Trans>Cancel</Trans>
+            </Button>
+            <Button
+              size="sm"
+              disabled={draft.trim() === ''}
+              onClick={saveEditing}
+              data-testid="comment-edit-save"
+            >
+              <Trans>Save</Trans>
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="absolute top-1.5 right-1.5 flex items-center gap-0.5">
+            <IconAction
+              label={t`Resolve comment`}
+              testId="comment-resolve-button"
+              onClick={onResolve}
+              className="text-emerald-600 hover:text-emerald-600 dark:text-emerald-400"
+            >
+              <Check className="size-3.5" aria-hidden="true" />
+            </IconAction>
+            <IconAction
+              label={t`Edit comment`}
+              testId="comment-edit-button"
+              onClick={startEditing}
+              className="text-muted-foreground hover:text-foreground"
+            >
+              <Pencil className="size-3.5" aria-hidden="true" />
+            </IconAction>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            aria-label={t`Go to comment in document`}
+            data-testid="comment-jump-button"
+            onClick={onJump}
+            className="flex h-auto w-full flex-col items-start gap-1 rounded-md px-2.5 py-2 pr-16 text-left whitespace-normal"
+          >
+            <CommentContext card={card} />
+            <span
+              className="min-w-0 whitespace-pre-wrap text-xs text-foreground"
+              data-testid="comment-text"
+            >
+              {card.text}
+            </span>
+          </Button>
+        </>
+      )}
     </li>
   );
 }
