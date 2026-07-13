@@ -1165,6 +1165,7 @@ msgid "Can't safely edit this tool's config"
 msgstr ""
 
 #: src/components/ActivityPanelFileRow.tsx
+#: src/components/ArtifactViewer.tsx
 #: src/components/AuthModal.tsx
 #: src/components/CloneDialog.tsx
 #: src/components/ConsentDialogBody.tsx
@@ -2269,6 +2270,10 @@ msgstr ""
 msgid "Customize how the editor looks and behaves."
 msgstr ""
 
+#: src/components/ArtifactViewer.tsx
+msgid "Data file could not be parsed:"
+msgstr ""
+
 #: src/components/PropertyWidgets.tsx
 msgid "Date"
 msgstr ""
@@ -2466,6 +2471,10 @@ msgstr ""
 
 #: src/editor/extensions/InternalLinkPropPanel.tsx
 msgid "Display text"
+msgstr ""
+
+#: src/components/ArtifactViewer.tsx
+msgid "Do you trust this folder?"
 msgstr ""
 
 #: src/components/TrashFailureModal.tsx
@@ -4043,6 +4052,10 @@ msgstr ""
 msgid "Loading preview"
 msgstr ""
 
+#: src/components/ArtifactViewer.tsx
+msgid "Loading renderer"
+msgstr ""
+
 #: src/components/CloneDialog.tsx
 msgid "Loading repositories"
 msgstr ""
@@ -5554,6 +5567,10 @@ msgstr ""
 msgid "Quote"
 msgstr ""
 
+#: src/components/ArtifactViewer.tsx
+msgid "Raw"
+msgstr ""
+
 #: src/components/AuthModal.tsx
 msgid "Re-authenticate with GitHub"
 msgstr ""
@@ -5777,6 +5794,18 @@ msgstr ""
 msgid "Renaming changes the file on disk and the id agents use to pick this template."
 msgstr ""
 
+#: src/components/ArtifactViewer.tsx
+msgid "Rendered"
+msgstr ""
+
+#: src/components/ArtifactViewer.tsx
+msgid "Renderer failed to load:"
+msgstr ""
+
+#: src/components/ArtifactViewer.tsx
+msgid "Renderer not run — folder not trusted."
+msgstr ""
+
 #: src/lib/keyboard-shortcuts.ts
 msgid "Reopen closed tab"
 msgstr ""
@@ -5986,6 +6015,10 @@ msgstr ""
 
 #: src/components/ActivityPanelFileRow.tsx
 msgid "Reverts every change this agent made to <0>{docName}</0> this session ({burstCount, plural, one {# burst} other {# bursts}}). Other files and writers are unaffected."
+msgstr ""
+
+#: src/components/ArtifactViewer.tsx
+msgid "Review again"
 msgstr ""
 
 #: src/components/SyncStatusBadge.tsx
@@ -7279,6 +7312,10 @@ msgstr ""
 msgid "This project's server (v{0}) is newer than this app (v{1})."
 msgstr ""
 
+#: src/components/ArtifactViewer.tsx
+msgid "This renderer imports npm packages that aren't built in. They'll be installed to a gitignored <0>.ok/local</0> folder (lifecycle scripts disabled) and bundled into the renderer — nothing leaves your machine."
+msgstr ""
+
 #. placeholder {0}: skill.bundledVersion ?? ''
 #. placeholder {1}: skill.installedVersion
 #: src/components/SkillUpdateDialog.tsx
@@ -7406,6 +7443,10 @@ msgstr ""
 
 #: src/components/FileSidebar.tsx
 msgid "Tree view options"
+msgstr ""
+
+#: src/components/ArtifactViewer.tsx
+msgid "Trust & install"
 msgstr ""
 
 #: src/components/empty-state/CreatePromptComposer.tsx
@@ -7773,6 +7814,10 @@ msgstr ""
 
 #: src/components/AuthModal.tsx
 msgid "Waiting for authorization"
+msgstr ""
+
+#: src/components/ArtifactViewer.tsx
+msgid "Waiting for package approval"
 msgstr ""
 
 #: src/components/settings/AccountSection.tsx
