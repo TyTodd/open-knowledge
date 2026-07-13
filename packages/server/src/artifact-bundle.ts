@@ -3,20 +3,28 @@
  * packages. Tier-1 (React) is served vendored + resolved via the iframe import
  * map; anything else must be installed and bundled into the renderer.
  *
- * The pipeline shells out to the HOST `bun` (the shipped OK runtime is Node and
- * bundles nothing at runtime; `bun` provides both an installer and a bundler in
- * one binary — assumed present, gated by a `bun --version` probe):
+ * The pipeline shells out to the HOST `bun` (installer + bundler in one binary).
+ * `bun` is resolved by ABSOLUTE path (`resolveBunPath`) rather than a bare
+ * `spawn('bun')`, so a GUI-launched `.app` — whose inherited launchd PATH omits
+ * `~/.bun/bin` / `/opt/homebrew/bin` — still finds a user-installed bun. BOTH the
+ * install and build steps use that resolved path; unresolved → `bun-missing`.
  *
  *   1. write `.ok/local/artifacts/package.json` with the declared deps
  *   2. `bun install --ignore-scripts`  (scripts disabled — host-side supply-chain
  *      safety: installing arbitrary npm otherwise runs postinstall on the host,
  *      outside any sandbox; this is the whole reason tier-2 needs a trust gate)
- *   3. `bun build <renderer> --format=esm --minify` with react/react-dom/client/
- *      react/jsx-runtime EXTERNAL, so the vendored React instance is still shared
- *      via the import map and only the extra packages are inlined
+ *   3. `bun build <renderer> --format=esm --minify` with the React family
+ *      EXTERNAL, so the vendored React instance is shared via the import map and
+ *      only the extra packages are inlined
  *
  * Everything lives under `.ok/local/` (machine-local, gitignored — never
  * committed). Output is cached by content hash of (renderer source + deps).
+ *
+ * NOTE: an earlier iteration bundled via esbuild-wasm to drop bun from the build
+ * step, but esbuild-wasm's Node path spawns a bare `node` subprocess (`bin/esbuild`
+ * runs the wasm) — the SAME PATH fragility, and `node` isn't on a packaged app's
+ * PATH either. Since `bun install` needs bun regardless, both stages use the one
+ * resolved bun path.
  */
 
 import { type SpawnOptions, spawn } from 'node:child_process';
@@ -24,6 +32,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { LOCAL_DIR, OK_DIR } from '@inkeep/open-knowledge-core';
+import { resolveBunPath } from './artifact-bun-path.ts';
 import { withHiddenWindowsConsole } from './child-process-windows-hide.ts';
 import { getLogger } from './logger.ts';
 
@@ -34,6 +43,16 @@ const WHITELISTED_PACKAGES: ReadonlySet<string> = new Set(['react', 'react-dom']
 
 const INSTALL_TIMEOUT_MS = 120_000;
 const BUILD_TIMEOUT_MS = 60_000;
+
+/** React family kept external by `bun build` so the iframe import map resolves
+ *  them to the one vendored React instance (matches the tier-1 sucrase output).
+ *  bun emits the DEVELOPMENT jsx runtime, so keep jsx-dev-runtime external too. */
+const REACT_EXTERNALS = [
+  'react',
+  'react-dom/client',
+  'react/jsx-runtime',
+  'react/jsx-dev-runtime',
+] as const;
 
 export type BundleResult =
   | { readonly ok: true; readonly code: string }
@@ -124,12 +143,6 @@ function run(
   });
 }
 
-/** True when a host `bun` binary is on PATH. */
-export async function bunAvailable(): Promise<boolean> {
-  const r = await run('bun', ['--version'], process.cwd(), 5_000);
-  return !r.spawnError && r.code === 0;
-}
-
 /** Last ~1.5 KB of stderr, for surfacing a build/install failure to the viewer. */
 function tail(text: string): string {
   const trimmed = text.trim();
@@ -142,6 +155,8 @@ const bundleCache = new Map<string, string>();
  * Install `deps` and bundle a renderer into a self-contained browser ESM,
  * keeping the React family external (resolved by the iframe import map). Caller
  * has already verified every external import is declared in `deps` and approved.
+ * `bun` (installer + bundler) is resolved by absolute path so a GUI-launched app
+ * finds it; unresolved → `bun-missing`.
  */
 export async function bundleRenderer(opts: {
   contentDir: string;
@@ -158,7 +173,8 @@ export async function bundleRenderer(opts: {
   const cached = bundleCache.get(hash);
   if (cached !== undefined) return { ok: true, code: cached };
 
-  if (!(await bunAvailable())) return { ok: false, reason: 'bun-missing' };
+  const bun = resolveBunPath();
+  if (bun === null) return { ok: false, reason: 'bun-missing' };
 
   const buildRoot = resolve(opts.contentDir, OK_DIR, LOCAL_DIR, 'artifacts');
   const buildDir = join(buildRoot, '.build');
@@ -174,7 +190,7 @@ export async function bundleRenderer(opts: {
   }
 
   const install = await run(
-    'bun',
+    bun,
     ['install', '--ignore-scripts', '--no-save'],
     buildRoot,
     INSTALL_TIMEOUT_MS,
@@ -195,23 +211,13 @@ export async function bundleRenderer(opts: {
   }
 
   const build = await run(
-    'bun',
+    bun,
     [
       'build',
       entry,
       '--format=esm',
       '--minify',
-      '--external',
-      'react',
-      '--external',
-      'react-dom/client',
-      '--external',
-      'react/jsx-runtime',
-      // bun emits the development JSX runtime; keep it external too (resolved by
-      // the iframe import map to the vendored bundle) rather than trying to
-      // bundle it from a node_modules that has no react installed.
-      '--external',
-      'react/jsx-dev-runtime',
+      ...REACT_EXTERNALS.flatMap((pkg) => ['--external', pkg]),
       '--outfile',
       out,
     ],
