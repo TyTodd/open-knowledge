@@ -266,6 +266,9 @@
       "!packages/native-config/index.js",
       "!packages/native-config/index.d.ts",
       "!packages/native-config/target",
+      // Generated, minified vendored React bundle served to artifact renderer
+      // iframes — owned by esbuild (scripts/build-artifact-vendor.mjs), not hand-edited.
+      "!packages/server/src/vendor",
       "!**/.next",
       "!**/.source",
       "!**/.turbo",

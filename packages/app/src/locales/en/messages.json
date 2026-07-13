@@ -221,6 +221,7 @@
       ". Change it in Settings → Sync."
     ],
     "4zGlN_": ["Paste image URL or click upload"],
+    "4z_1j2": ["Rendered"],
     "5-FeN2": ["Share URL"],
     "5-o4kO": ["Only markdown files"],
     "54Y6Fg": ["Could not load templates. Try again later."],
@@ -382,6 +383,7 @@
     "8PmoQF": ["Open the insert menu in an empty or active text position."],
     "8RtNI0": ["Failed to load documents"],
     "8XQRON": ["Loading repositories"],
+    "8ZVc_T": ["Data file could not be parsed:"],
     "8_brI5": ["Name is required"],
     "8cS0nH": ["Config sharing unavailable: ", ["0"], "."],
     "8cpOa8": ["Couldn't disconnect — please try again."],
@@ -519,6 +521,7 @@
     "CCTop_": ["Recent"],
     "CFnavk": ["This project isn't a git repository, so worktrees aren't available."],
     "CKyk7Q": ["Go back"],
+    "CO0MCR": ["Renderer not run — folder not trusted."],
     "COr1Y7": [
       "Pick <0>openknowledge.skill</0> from your <1>Downloads</1> folder. It enables automatically."
     ],
@@ -600,6 +603,7 @@
     "E7BhZn": ["Blank note"],
     "E9bKSA": ["Creating"],
     "EBVbtP": ["Could not duplicate item"],
+    "ECoHYI": ["Review again"],
     "EDl9kS": ["Subscribe"],
     "EDm3wJ": ["Loading diff renderer"],
     "EEYbdt": ["Publish"],
@@ -794,6 +798,7 @@
     "IreQBq": ["Repository"],
     "It9ARY": ["Toggle the right document panel."],
     "Ix0K8o": ["Hide external URL nodes"],
+    "IxXyyD": ["Waiting for package approval"],
     "J2MgzQ": ["Undo all edits on ", ["docName"]],
     "J2Mv98": ["Name (e.g. ", ["login"], ")"],
     "J2eKUI": ["File"],
@@ -917,6 +922,7 @@
     ],
     "LwMxXg": ["Failed to open worktree."],
     "M1OfV9": ["Next source diagnostic"],
+    "M30hBO": ["Do you trust this folder?"],
     "M3ytY_": [
       "This looks like a drive root (e.g., C:\\). Scaffolding here will scan an entire drive."
     ],
@@ -1200,6 +1206,7 @@
     "TwYboS": ["Navigate CodeMirror source search results or dismiss the search panel."],
     "Tz0i8g": ["Settings"],
     "Tz9pJB": ["Clone stream ended unexpectedly — check if the clone completed"],
+    "U-CqGx": ["Trust & install"],
     "U2Kx6T": ["Close all unpinned"],
     "U2pMtf": ["tag-name"],
     "U3IvM5": ["Full guide"],
@@ -1429,12 +1436,14 @@
     "ZYtq3m": [
       "Connect the AI tools you use to this specific project. These files live in the project folder, so anyone who opens it gets the same setup."
     ],
+    "Zbj1qz": ["Loading renderer"],
     "Zf0w-R": [
       "Take a piece of writing from a rough idea to a finished draft to something you're ready to share. Good for blog posts, essays, or anything you want to move through clear stages."
     ],
     "ZgGuA4": [["0", "plural", { "one": ["File"], "other": ["Files"] }]],
     "ZhhOwV": ["Quote"],
     "ZjtgI-": ["Command palette"],
+    "ZlqDoz": ["Renderer failed to load:"],
     "Zon_qG": ["Mirror source <0>", ["label"], "</0>"],
     "ZptNUh": ["Show ", ["hidden"], " more"],
     "ZsGpr_": ["Paste link"],
@@ -1862,6 +1871,7 @@
       ["trimmedSlug"],
       "</0> already exists here. Saving creates a local copy that overrides it for this folder."
     ],
+    "k-XiMX": ["Raw"],
     "k0vc0N": ["New terminal tab"],
     "k4CuuV": [
       "Ready-made folders and templates to get you started quickly. Select a pack to preview what gets created, then add it to your project."
@@ -1927,6 +1937,9 @@
     "lWNpNB": ["Add cursors or select matching occurrences through CodeMirror."],
     "lXKZGw": ["Heading 1"],
     "lZAiSP": ["Backlinks response did not match expected shape."],
+    "lZNy2f": [
+      "This renderer imports npm packages that aren't built in. They'll be installed to a gitignored <0>.ok/local</0> folder (lifecycle scripts disabled) and bundled into the renderer — nothing leaves your machine."
+    ],
     "l_FAT6": ["Use letters, digits, <0>-</0> or <1>_</1> only."],
     "l_UFPv": ["Properties"],
     "lb_UU4": ["Sync now"],

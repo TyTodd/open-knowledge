@@ -41,11 +41,22 @@ import {
 import type { JSONContent } from '@tiptap/core';
 import { updateYFragment, yXmlFragmentToProseMirrorRootNode } from '@tiptap/y-tiptap';
 import * as Y from 'yjs';
+import {
+  type ArtifactDataPersistenceCtx,
+  loadArtifactDataDoc,
+  storeArtifactDataDoc,
+} from './artifact-data-persistence.ts';
 import { LINEAGE_EPOCH_KEY } from './auth-token-schema.ts';
 import type { BacklinkIndex } from './backlink-index.ts';
 import { getMsSinceLastUserTx, isDocQuiescent } from './bridge-quiescence.ts';
 import { assertBridgeInvariant, createDocCanonicalizer } from './bridge-watchdog.ts';
-import { isConfigDoc, isManagedArtifactDoc, isMermaidDoc, isSystemDoc } from './cc1-broadcast.ts';
+import {
+  isArtifactDataDoc,
+  isConfigDoc,
+  isManagedArtifactDoc,
+  isMermaidDoc,
+  isSystemDoc,
+} from './cc1-broadcast.ts';
 import { type ConfigPersistenceCtx, loadConfigDoc, storeConfigDoc } from './config-persistence.ts';
 import type { ContributorEntry } from './contributor-tracker.ts';
 import {
@@ -634,6 +645,14 @@ export interface PersistenceHandle {
    * or a reconcile-from-disk).
    */
   readonly managedArtifactCtx: ManagedArtifactCtx;
+  /**
+   * Artifact-data (`__artifactdata__/<path>`) persistence context. Exposed so
+   * the file-watcher orchestration in `server-factory.ts` can call
+   * `applyExternalArtifactDataChange` against the same LKG cache the
+   * onLoad/onStore hooks use — this is the live disk→doc leg. Read-only; the
+   * cache only updates after a successful persist / reconcile / external apply.
+   */
+  readonly artifactDataPersistenceCtx: ArtifactDataPersistenceCtx;
 }
 
 export function createPersistenceExtension(options?: PersistenceOptions): PersistenceHandle {
@@ -697,6 +716,16 @@ export function createPersistenceExtension(options?: PersistenceOptions): Persis
   const mermaidPersistenceCtx: MermaidPersistenceCtx = {
     contentDir,
     lkgCache: mermaidLkgCache,
+  };
+
+  // Artifact-data (`__artifactdata__/<path>` → `.json`/`.csv`) persistence ctx.
+  // Y.Text-only like mermaid, own LKG cache (distinct doc-name space). The LKG
+  // cache also drives the live disk→doc leg's self-write suppression
+  // (applyExternalArtifactDataChange), so it is shared with the file-watcher.
+  const artifactDataLkgCache = new Map<string, string>();
+  const artifactDataPersistenceCtx: ArtifactDataPersistenceCtx = {
+    contentDir,
+    lkgCache: artifactDataLkgCache,
   };
 
   // Frontmatter lives in the YAML region of `Y.Text('source')`:
@@ -2068,6 +2097,10 @@ export function createPersistenceExtension(options?: PersistenceOptions): Persis
         loadMermaidDoc(document, documentName, mermaidPersistenceCtx);
         return;
       }
+      if (isArtifactDataDoc(documentName)) {
+        loadArtifactDataDoc(document, documentName, artifactDataPersistenceCtx);
+        return;
+      }
       ensureHistograms();
       const started = Date.now();
       return withSpan(
@@ -2290,6 +2323,15 @@ export function createPersistenceExtension(options?: PersistenceOptions): Persis
         await storeMermaidDoc(document, documentName, lastTransactionOrigin, mermaidPersistenceCtx);
         return;
       }
+      if (isArtifactDataDoc(documentName)) {
+        await storeArtifactDataDoc(
+          document,
+          documentName,
+          lastTransactionOrigin,
+          artifactDataPersistenceCtx,
+        );
+        return;
+      }
       if (isBatchInProgress()) {
         deferStore({ document, documentName, lastTransactionOrigin });
         return;
@@ -2366,5 +2408,6 @@ export function createPersistenceExtension(options?: PersistenceOptions): Persis
     markAgentWriteStore,
     configPersistenceCtx,
     managedArtifactCtx,
+    artifactDataPersistenceCtx,
   };
 }

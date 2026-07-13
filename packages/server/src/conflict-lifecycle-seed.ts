@@ -37,7 +37,7 @@
 
 import { join, relative } from 'node:path';
 import type { Extension } from '@hocuspocus/server';
-import { isConfigDoc, isSystemDoc } from './cc1-broadcast.ts';
+import { isArtifactDataDoc, isConfigDoc, isSystemDoc } from './cc1-broadcast.ts';
 import type { ConflictEntry } from './conflict-storage.ts';
 import { stripDocExtension } from './doc-extensions.ts';
 import { toPosix } from './path-utils.ts';
@@ -78,7 +78,8 @@ export function createConflictLifecycleSeedExtension(
   const { getSyncEngine, projectDir, contentDir } = options;
   return {
     async afterLoadDocument({ documentName, document }) {
-      if (isSystemDoc(documentName) || isConfigDoc(documentName)) return;
+      if (isSystemDoc(documentName) || isConfigDoc(documentName) || isArtifactDataDoc(documentName))
+        return;
       try {
         const engine = getSyncEngine();
         if (!engine) return;

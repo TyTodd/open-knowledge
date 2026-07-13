@@ -98,6 +98,7 @@ import {
   instantiateDoc,
   isHiddenDocName,
   isManagedArtifactDocName,
+  isTranspiledRenderer,
   isValidAttachmentFolderPath,
   LINKABLE_ASSET_EXTENSIONS,
   type LifecycleStatus,
@@ -413,6 +414,10 @@ import {
   ManagedRenameSourceTypeMismatchError,
   SymlinkEscapeError,
 } from './apply-managed-rename.ts';
+import { bundleRenderer, detectExternalImports } from './artifact-bundle.ts';
+import { ArtifactRegistry } from './artifact-registry.ts';
+import { approvePackages, getApprovedPackages } from './artifact-trust.ts';
+import { resolveVendorReactRuntime } from './artifact-vendor-path.ts';
 import {
   type BacklinkIndex,
   computeBrokenOutboundLinks,
@@ -2810,6 +2815,26 @@ function applyDiskEventToLiveAllFilesIndex(
     updateFileIndex(event, live);
   }
 }
+
+/** Request/response schemas for `POST /api/artifacts/write` (renderer file writes). */
+const ArtifactWriteRequestSchema = z.object({
+  /** Project-relative path of the file to write. */
+  path: z.string(),
+  /** UTF-8 text content to write. */
+  content: z.string(),
+});
+const ArtifactWriteSuccessSchema = z.object({
+  path: z.string(),
+});
+
+/** Request/response schemas for `POST /api/artifacts/trust` (tier-2 package approval). */
+const ArtifactTrustRequestSchema = z.object({
+  /** npm package names the user approves for on-demand install + bundling. */
+  packages: z.array(z.string()).min(1),
+});
+const ArtifactTrustSuccessSchema = z.object({
+  approvedPackages: z.array(z.string()),
+});
 
 export function createApiExtension(options: ApiExtensionOptions): Extension {
   const {
@@ -9059,6 +9084,284 @@ export function createApiExtension(options: ApiExtensionOptions): Extension {
       }
     },
     { handler: 'asset-text', method: 'GET', skipBodyParse: true },
+  );
+
+  // Artifacts feature — the manifest (data file → renderer mapping) and the
+  // renderer serve endpoint. The registry reads `.ok/artifacts/` directly with
+  // an mtime cache (dedicated, outside the content index — renderers/manifest
+  // are not KB notes), realpath-guarded to stay within `.ok/artifacts`.
+  const artifactRegistry = new ArtifactRegistry(contentDir);
+
+  const handleArtifactsManifest = withValidation(
+    EmptyRequestSchema,
+    async (_req, res) => {
+      try {
+        const state = artifactRegistry.getState();
+        res.writeHead(200, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'X-Content-Type-Options': 'nosniff',
+          'Cache-Control': 'no-store',
+        });
+        res.end(JSON.stringify({ manifest: state.manifest, error: state.error }));
+      } catch (e) {
+        errorResponse(res, 500, 'urn:ok:error:internal-server-error', 'Internal server error.', {
+          handler: 'artifacts-manifest',
+          cause: e,
+        });
+      }
+    },
+    { handler: 'artifacts-manifest', method: 'GET', skipBodyParse: true },
+  );
+
+  const serveRendererModule = (res: ServerResponse, code: string): void => {
+    res.writeHead(200, {
+      'Content-Type': 'application/javascript; charset=utf-8',
+      'X-Content-Type-Options': 'nosniff',
+      'X-Artifact-Renderer-Kind': 'module',
+      'Cache-Control': 'no-store',
+    });
+    res.end(code);
+  };
+  const serveArtifactJson = (res: ServerResponse, status: number, body: unknown): void => {
+    res.writeHead(status, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'no-store',
+    });
+    res.end(JSON.stringify(body));
+  };
+
+  const handleArtifactRenderer = withValidation(
+    EmptyRequestSchema,
+    async (req, res) => {
+      try {
+        const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
+        const rendererPath = url.searchParams.get('path');
+        if (!rendererPath || rendererPath.includes('\0')) {
+          errorResponse(res, 400, 'urn:ok:error:invalid-request', 'Missing renderer path.', {
+            handler: 'artifact-renderer',
+          });
+          return;
+        }
+
+        // HTML renderers: serve raw, unchanged.
+        if (!isTranspiledRenderer(rendererPath)) {
+          const served = artifactRegistry.readRenderer(rendererPath);
+          if (!served) {
+            errorResponse(res, 404, 'urn:ok:error:asset-not-found', 'Renderer not found.', {
+              handler: 'artifact-renderer',
+            });
+            return;
+          }
+          res.writeHead(200, {
+            'Content-Type': 'text/plain; charset=utf-8',
+            'X-Content-Type-Options': 'nosniff',
+            'X-Artifact-Renderer-Kind': served.kind,
+            'Cache-Control': 'no-store',
+          });
+          res.end(served.code);
+          return;
+        }
+
+        // JSX/TSX renderers: analyze imports to pick the tier-1 (sucrase) or the
+        // tier-2 (install + bundle) path.
+        const src = artifactRegistry.readRendererSource(rendererPath);
+        if (!src) {
+          errorResponse(res, 404, 'urn:ok:error:asset-not-found', 'Renderer not found.', {
+            handler: 'artifact-renderer',
+          });
+          return;
+        }
+        const external = detectExternalImports(src.source);
+
+        // Tier 1 — only the vendored React family: sucrase transpile (import map
+        // resolves react/react-dom/client/react/jsx-runtime). No install, no dialog.
+        if (external.length === 0) {
+          let served: ReturnType<ArtifactRegistry['readRenderer']>;
+          try {
+            served = artifactRegistry.readRenderer(rendererPath);
+          } catch (e) {
+            errorResponse(res, 422, 'urn:ok:error:invalid-request', 'Renderer failed to compile.', {
+              handler: 'artifact-renderer',
+              cause: e,
+            });
+            return;
+          }
+          if (!served) {
+            errorResponse(res, 404, 'urn:ok:error:asset-not-found', 'Renderer not found.', {
+              handler: 'artifact-renderer',
+            });
+            return;
+          }
+          serveRendererModule(res, served.code);
+          return;
+        }
+
+        // Tier 2 — the renderer imports unwhitelisted packages.
+        const deps = artifactRegistry.getManifest().deps ?? {};
+        const undeclared = external.filter((pkg) => !(pkg in deps));
+        if (undeclared.length > 0) {
+          serveArtifactJson(res, 422, {
+            reason: 'undeclared-import',
+            packages: undeclared,
+            message: `Declare these packages in .ok/artifacts/manifest.json "deps": ${undeclared.join(', ')}`,
+          });
+          return;
+        }
+        const approved = new Set(getApprovedPackages(contentDir));
+        const notApproved = external.filter((pkg) => !approved.has(pkg));
+        if (notApproved.length > 0) {
+          serveArtifactJson(res, 403, {
+            reason: 'trust-required',
+            packages: notApproved.map((name) => ({ name, version: deps[name] })),
+          });
+          return;
+        }
+        const result = await bundleRenderer({
+          contentDir,
+          rendererRelPath: rendererPath,
+          source: src.source,
+          deps,
+        });
+        if (!result.ok && result.reason === 'bun-missing') {
+          serveArtifactJson(res, 424, { reason: 'bun-missing' });
+          return;
+        }
+        if (!result.ok) {
+          serveArtifactJson(res, 422, { reason: 'bundle-failed', error: result.error });
+          return;
+        }
+        serveRendererModule(res, result.code);
+      } catch (e) {
+        errorResponse(res, 500, 'urn:ok:error:internal-server-error', 'Internal server error.', {
+          handler: 'artifact-renderer',
+          cause: e,
+        });
+      }
+    },
+    { handler: 'artifact-renderer', method: 'GET', skipBodyParse: true },
+  );
+
+  // Vendored React 19 browser-ESM (built by scripts/build-artifact-vendor.mjs),
+  // served to the renderer iframe's import map so JSX/TSX renderers can
+  // `import React from 'react'` etc. under the null-origin sandbox. Read once
+  // from disk, cached. Resolution (dev source tree + packaged dist/cli assets)
+  // lives in `resolveVendorReactRuntime` — the server `build:artifact-assets`
+  // step ships the file into `dist/assets/artifacts/` and the CLI build copies
+  // it into `cli/dist/…`, which OK Desktop bundles. Absent → 404, and the viewer
+  // keeps HTML renderers working.
+  let vendorReactRuntime: string | null | undefined;
+  const handleArtifactVendorReact = withValidation(
+    EmptyRequestSchema,
+    async (_req, res) => {
+      if (vendorReactRuntime === undefined) {
+        vendorReactRuntime = null;
+        const vendorPath = resolveVendorReactRuntime();
+        if (vendorPath !== null) {
+          try {
+            vendorReactRuntime = readFileSync(vendorPath, 'utf-8');
+          } catch {
+            // Resolved but unreadable (perms / race) — fall through to 404.
+          }
+        }
+      }
+      if (vendorReactRuntime === null) {
+        errorResponse(res, 404, 'urn:ok:error:asset-not-found', 'Vendored React not available.', {
+          handler: 'artifact-vendor-react',
+        });
+        return;
+      }
+      res.writeHead(200, {
+        'Content-Type': 'application/javascript; charset=utf-8',
+        'X-Content-Type-Options': 'nosniff',
+        'Cache-Control': 'public, max-age=31536000, immutable',
+      });
+      res.end(vendorReactRuntime);
+    },
+    { handler: 'artifact-vendor-react', method: 'GET', skipBodyParse: true },
+  );
+
+  // Repo-wide file writes on behalf of a renderer's `ok.writeFile` bridge call.
+  // Path-guarded (realpath + within contentDir) and reserved-path blocked
+  // (`.ok`/`.git`, synthetic folders). The write lands on disk; the file-watcher
+  // then propagates it into any OPEN doc live via the existing disk→doc legs
+  // (markdown → applyExternalChange, artifact data → applyExternalArtifactDataChange),
+  // so open editors update without this endpoint touching the CRDT directly.
+  const ARTIFACT_WRITE_MAX_BYTES = 5 * 1024 * 1024; // 5 MiB
+  const handleArtifactWrite = withValidation(
+    ArtifactWriteRequestSchema,
+    async (_req, res, body) => {
+      try {
+        const relPath = body.path;
+        if (relPath.includes('\0') || relPath.length === 0) {
+          errorResponse(res, 400, 'urn:ok:error:invalid-request', 'Invalid path.', {
+            handler: 'artifact-write',
+          });
+          return;
+        }
+        if (isReservedProjectStatePath(relPath) || isReservedSyntheticFolderPath(relPath)) {
+          errorResponse(res, 400, 'urn:ok:error:invalid-request', 'Path is reserved.', {
+            handler: 'artifact-write',
+          });
+          return;
+        }
+        if (Buffer.byteLength(body.content, 'utf-8') > ARTIFACT_WRITE_MAX_BYTES) {
+          errorResponse(res, 413, 'urn:ok:error:payload-too-large', 'Content exceeds cap.', {
+            handler: 'artifact-write',
+          });
+          return;
+        }
+        const resolvedContentDir = realpathSync(contentDir);
+        const targetPath = resolve(resolvedContentDir, relPath);
+        if (!isWithinContentDir(targetPath, resolvedContentDir)) {
+          errorResponse(res, 400, 'urn:ok:error:invalid-request', 'Path escapes project.', {
+            handler: 'artifact-write',
+          });
+          return;
+        }
+        // Symlink-escape guard: if the parent dir exists, canonicalize it and
+        // re-check containment before writing through a possibly-symlinked dir.
+        const parentDir = dirname(targetPath);
+        if (existsSync(parentDir)) {
+          const canonicalParent = realpathSync(parentDir);
+          if (!isWithinContentDir(canonicalParent, resolvedContentDir)) {
+            errorResponse(res, 400, 'urn:ok:error:invalid-request', 'Path escapes project.', {
+              handler: 'artifact-write',
+            });
+            return;
+          }
+        } else {
+          tracedMkdirSync(parentDir, { recursive: true });
+        }
+        tracedWriteFileSync(targetPath, body.content, 'utf-8');
+        successResponse(res, 200, ArtifactWriteSuccessSchema, { path: relPath }, {});
+      } catch (e) {
+        errorResponse(res, 500, 'urn:ok:error:internal-server-error', 'Internal server error.', {
+          handler: 'artifact-write',
+          cause: e,
+        });
+      }
+    },
+    { handler: 'artifact-write', method: 'POST' },
+  );
+
+  // Tier-2 trust grant: the "Do You Trust This Folder?" dialog posts the packages
+  // the user approved for on-demand install + bundling. Approvals accumulate in
+  // the machine-local `.ok/local/artifacts/trust.json` (never committed).
+  const handleArtifactTrust = withValidation(
+    ArtifactTrustRequestSchema,
+    async (_req, res, body) => {
+      try {
+        const approvedPackages = approvePackages(contentDir, body.packages);
+        successResponse(res, 200, ArtifactTrustSuccessSchema, { approvedPackages }, {});
+      } catch (e) {
+        errorResponse(res, 500, 'urn:ok:error:internal-server-error', 'Internal server error.', {
+          handler: 'artifact-trust',
+          cause: e,
+        });
+      }
+    },
+    { handler: 'artifact-trust', method: 'POST' },
   );
 
   /** 24h in milliseconds — rescue buffers older than this are excluded/cleaned. */
@@ -17451,6 +17754,11 @@ export function createApiExtension(options: ApiExtensionOptions): Extension {
     '/api/config': handleApiConfig,
     '/api/asset': handleAsset,
     '/api/asset-text': handleAssetText,
+    '/api/artifacts/manifest': handleArtifactsManifest,
+    '/api/artifact-renderer': handleArtifactRenderer,
+    '/api/artifacts/vendor/react-runtime.js': handleArtifactVendorReact,
+    '/api/artifacts/write': handleArtifactWrite,
+    '/api/artifacts/trust': handleArtifactTrust,
     '/api/document': handleDocumentRead,
     '/api/documents': handleDocumentList,
     '/api/backlinks': handleBacklinks,
@@ -17556,6 +17864,8 @@ export function createApiExtension(options: ApiExtensionOptions): Extension {
     '/api/rename-path',
     '/api/delete-path',
     '/api/trash/cleanup',
+    '/api/artifacts/write',
+    '/api/artifacts/trust',
     '/api/agent-write',
     '/api/agent-write-md',
     '/api/frontmatter-patch',

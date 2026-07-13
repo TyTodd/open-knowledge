@@ -15,6 +15,7 @@ import {
   CONFIG_DOC_NAMES,
   type ConfigValidationError,
   type DerivedViewChannel,
+  isArtifactDataDoc,
   isManagedArtifactDocName,
   isMermaidDocFile,
   SYSTEM_DOC_NAME,
@@ -100,6 +101,23 @@ export function isMermaidDoc(documentName: string): boolean {
 }
 
 /**
+ * True for artifact DATA docs — opted-in `.json`/`.csv` files under two-way sync,
+ * addressed by the synthetic docName `__artifactdata__/<path>`. A FIFTH doc class:
+ *
+ *  - like CONFIG docs on the persistence-body axis — `Y.Text('source')`-only, the
+ *    markdown observer bridge is gated OFF (data stored verbatim, no remark
+ *    round-trip);
+ *  - like CONFIG docs on admission — a synthetic prefixed docName, NOT a markdown
+ *    doc, so it joins `isReservedForUserTree` + `isLinkIndexExcludedDoc` (the
+ *    underlying file still appears in the tree as an ordinary file; this synthetic
+ *    doc is a separate sync channel that must never enter the tree or link index).
+ *
+ * Re-exported from core so server gate sites import it alongside the other
+ * doc-class predicates. Pure prefix check — no manifest registry needed.
+ */
+export { isArtifactDataDoc };
+
+/**
  * True when a doc name must be hidden from the user document tree / search /
  * create-page surfaces — system, config, AND managed-artifact docs. This is the
  * "tree-excluded" axis ONLY; it does NOT imply the observer bridge is skipped
@@ -108,7 +126,10 @@ export function isMermaidDoc(documentName: string): boolean {
  */
 export function isReservedForUserTree(documentName: string): boolean {
   return (
-    isSystemDoc(documentName) || isConfigDoc(documentName) || isManagedArtifactDoc(documentName)
+    isSystemDoc(documentName) ||
+    isConfigDoc(documentName) ||
+    isManagedArtifactDoc(documentName) ||
+    isArtifactDataDoc(documentName)
   );
 }
 
@@ -120,7 +141,7 @@ export function isReservedForUserTree(documentName: string): boolean {
  * them out of the document TREE. The two axes are deliberately separate.
  */
 export function isLinkIndexExcludedDoc(documentName: string): boolean {
-  return isSystemDoc(documentName) || isConfigDoc(documentName);
+  return isSystemDoc(documentName) || isConfigDoc(documentName) || isArtifactDataDoc(documentName);
 }
 
 export class CC1Broadcaster {

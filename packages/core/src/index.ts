@@ -49,6 +49,34 @@ export { PROTOCOL_VERSION } from './protocol-version.ts';
 // Re-export VFileMessage for Observer B's error classification (instanceof check
 // instead of fragile constructor.name string comparison).
 export { VFileMessage } from 'vfile-message';
+// Artifacts feature (data-file renderers + two-way sync)
+export {
+  ARTIFACT_DATA_DOC_PREFIX,
+  ARTIFACT_DATA_EXTENSIONS,
+  ARTIFACT_DATA_MAX_BYTES,
+  ARTIFACT_RENDERER_EXTENSIONS,
+  ARTIFACTS_DIR,
+  ARTIFACTS_DIRNAME,
+  ARTIFACTS_MANIFEST_FILENAME,
+  ARTIFACTS_MANIFEST_PATH,
+  type ArtifactData,
+  type ArtifactManifest,
+  type ArtifactManifestParseResult,
+  ArtifactManifestSchema,
+  artifactDataDocName,
+  artifactDataDocPath,
+  type CsvData,
+  type DataFormatAdapter,
+  emptyArtifactManifest,
+  getDataFormatAdapter,
+  isArtifactDataDoc,
+  isArtifactDataExt,
+  isArtifactRendererExt,
+  isTranspiledRenderer,
+  parseArtifactManifest,
+  serializeArtifactManifest,
+  validateArtifactData,
+} from './artifacts/index.ts';
 // Headless config writers + UI ConfigBinding.
 // Browser+node compatible — no Node deps; structural ConfigDocProvider type
 // keeps `@hocuspocus/provider` out of core's runtime deps.

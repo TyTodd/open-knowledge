@@ -15,7 +15,13 @@ export default defineConfig({
   // excluded from PR review and from the public mirror, and biome likewise
   // excludes them via `!reports` in biome.jsonc. They trip unused-vars /
   // unicorn style rules that don't apply to one-shot evidence scripts.
-  ignorePatterns: ['.agents/skills/**', '.codex/skills/**', '/reports/**'],
+  ignorePatterns: [
+    '.agents/skills/**',
+    '.codex/skills/**',
+    '/reports/**',
+    // Generated, minified vendored React bundle (esbuild output), not hand-edited.
+    'packages/server/src/vendor/**',
+  ],
   options: {
     typeAware: true,
   },
