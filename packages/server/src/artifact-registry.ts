@@ -149,6 +149,21 @@ export class ArtifactRegistry {
   }
 
   /**
+   * Raw renderer source + its resolved absolute path (path-guarded), or null.
+   * Used by the tier-2 pipeline (import analysis + bundling) which needs the
+   * original source, not the sucrase output.
+   */
+  readRendererSource(rendererRelPath: string): { source: string; abs: string } | null {
+    const abs = this.resolveRendererAbsPath(rendererRelPath);
+    if (!abs) return null;
+    try {
+      return { source: readFileSync(abs, 'utf-8'), abs };
+    } catch {
+      return null;
+    }
+  }
+
+  /**
    * Read + prepare a renderer for serving: raw HTML for `.html`/`.htm`,
    * sucrase-transpiled JS module for `.jsx`/`.tsx`. Cached by (mtime, size).
    * Returns null if the path can't be resolved; throws only on a transpile

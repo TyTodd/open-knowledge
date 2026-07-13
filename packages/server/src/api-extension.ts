@@ -99,6 +99,7 @@ import {
   instantiateDoc,
   isHiddenDocName,
   isManagedArtifactDocName,
+  isTranspiledRenderer,
   isValidAttachmentFolderPath,
   LINKABLE_ASSET_EXTENSIONS,
   type LifecycleStatus,
@@ -414,7 +415,9 @@ import {
   ManagedRenameSourceTypeMismatchError,
   SymlinkEscapeError,
 } from './apply-managed-rename.ts';
+import { bundleRenderer, detectExternalImports } from './artifact-bundle.ts';
 import { ArtifactRegistry } from './artifact-registry.ts';
+import { approvePackages, getApprovedPackages } from './artifact-trust.ts';
 import {
   type BacklinkIndex,
   computeBrokenOutboundLinks,
@@ -2822,6 +2825,15 @@ const ArtifactWriteRequestSchema = z.object({
 });
 const ArtifactWriteSuccessSchema = z.object({
   path: z.string(),
+});
+
+/** Request/response schemas for `POST /api/artifacts/trust` (tier-2 package approval). */
+const ArtifactTrustRequestSchema = z.object({
+  /** npm package names the user approves for on-demand install + bundling. */
+  packages: z.array(z.string()).min(1),
+});
+const ArtifactTrustSuccessSchema = z.object({
+  approvedPackages: z.array(z.string()),
 });
 
 export function createApiExtension(options: ApiExtensionOptions): Extension {
@@ -9101,6 +9113,24 @@ export function createApiExtension(options: ApiExtensionOptions): Extension {
     { handler: 'artifacts-manifest', method: 'GET', skipBodyParse: true },
   );
 
+  const serveRendererModule = (res: ServerResponse, code: string): void => {
+    res.writeHead(200, {
+      'Content-Type': 'application/javascript; charset=utf-8',
+      'X-Content-Type-Options': 'nosniff',
+      'X-Artifact-Renderer-Kind': 'module',
+      'Cache-Control': 'no-store',
+    });
+    res.end(code);
+  };
+  const serveArtifactJson = (res: ServerResponse, status: number, body: unknown): void => {
+    res.writeHead(status, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'no-store',
+    });
+    res.end(JSON.stringify(body));
+  };
+
   const handleArtifactRenderer = withValidation(
     EmptyRequestSchema,
     async (req, res) => {
@@ -9113,33 +9143,95 @@ export function createApiExtension(options: ApiExtensionOptions): Extension {
           });
           return;
         }
-        let served: ReturnType<ArtifactRegistry['readRenderer']>;
-        try {
-          served = artifactRegistry.readRenderer(rendererPath);
-        } catch (e) {
-          // Transpile failure — surface as 422 so the viewer shows a compile error.
-          errorResponse(res, 422, 'urn:ok:error:invalid-request', 'Renderer failed to compile.', {
-            handler: 'artifact-renderer',
-            cause: e,
+
+        // HTML renderers: serve raw, unchanged.
+        if (!isTranspiledRenderer(rendererPath)) {
+          const served = artifactRegistry.readRenderer(rendererPath);
+          if (!served) {
+            errorResponse(res, 404, 'urn:ok:error:asset-not-found', 'Renderer not found.', {
+              handler: 'artifact-renderer',
+            });
+            return;
+          }
+          res.writeHead(200, {
+            'Content-Type': 'text/plain; charset=utf-8',
+            'X-Content-Type-Options': 'nosniff',
+            'X-Artifact-Renderer-Kind': served.kind,
+            'Cache-Control': 'no-store',
           });
+          res.end(served.code);
           return;
         }
-        if (!served) {
+
+        // JSX/TSX renderers: analyze imports to pick the tier-1 (sucrase) or the
+        // tier-2 (install + bundle) path.
+        const src = artifactRegistry.readRendererSource(rendererPath);
+        if (!src) {
           errorResponse(res, 404, 'urn:ok:error:asset-not-found', 'Renderer not found.', {
             handler: 'artifact-renderer',
           });
           return;
         }
-        res.writeHead(200, {
-          'Content-Type':
-            served.kind === 'module'
-              ? 'application/javascript; charset=utf-8'
-              : 'text/plain; charset=utf-8',
-          'X-Content-Type-Options': 'nosniff',
-          'X-Artifact-Renderer-Kind': served.kind,
-          'Cache-Control': 'no-store',
+        const external = detectExternalImports(src.source);
+
+        // Tier 1 — only the vendored React family: sucrase transpile (import map
+        // resolves react/react-dom/client/react/jsx-runtime). No install, no dialog.
+        if (external.length === 0) {
+          let served: ReturnType<ArtifactRegistry['readRenderer']>;
+          try {
+            served = artifactRegistry.readRenderer(rendererPath);
+          } catch (e) {
+            errorResponse(res, 422, 'urn:ok:error:invalid-request', 'Renderer failed to compile.', {
+              handler: 'artifact-renderer',
+              cause: e,
+            });
+            return;
+          }
+          if (!served) {
+            errorResponse(res, 404, 'urn:ok:error:asset-not-found', 'Renderer not found.', {
+              handler: 'artifact-renderer',
+            });
+            return;
+          }
+          serveRendererModule(res, served.code);
+          return;
+        }
+
+        // Tier 2 — the renderer imports unwhitelisted packages.
+        const deps = artifactRegistry.getManifest().deps ?? {};
+        const undeclared = external.filter((pkg) => !(pkg in deps));
+        if (undeclared.length > 0) {
+          serveArtifactJson(res, 422, {
+            reason: 'undeclared-import',
+            packages: undeclared,
+            message: `Declare these packages in .ok/artifacts/manifest.json "deps": ${undeclared.join(', ')}`,
+          });
+          return;
+        }
+        const approved = new Set(getApprovedPackages(contentDir));
+        const notApproved = external.filter((pkg) => !approved.has(pkg));
+        if (notApproved.length > 0) {
+          serveArtifactJson(res, 403, {
+            reason: 'trust-required',
+            packages: notApproved.map((name) => ({ name, version: deps[name] })),
+          });
+          return;
+        }
+        const result = await bundleRenderer({
+          contentDir,
+          rendererRelPath: rendererPath,
+          source: src.source,
+          deps,
         });
-        res.end(served.code);
+        if (!result.ok && result.reason === 'bun-missing') {
+          serveArtifactJson(res, 424, { reason: 'bun-missing' });
+          return;
+        }
+        if (!result.ok) {
+          serveArtifactJson(res, 422, { reason: 'bundle-failed', error: result.error });
+          return;
+        }
+        serveRendererModule(res, result.code);
       } catch (e) {
         errorResponse(res, 500, 'urn:ok:error:internal-server-error', 'Internal server error.', {
           handler: 'artifact-renderer',
@@ -9260,6 +9352,25 @@ export function createApiExtension(options: ApiExtensionOptions): Extension {
       }
     },
     { handler: 'artifact-write', method: 'POST' },
+  );
+
+  // Tier-2 trust grant: the "Do You Trust This Folder?" dialog posts the packages
+  // the user approved for on-demand install + bundling. Approvals accumulate in
+  // the machine-local `.ok/local/artifacts/trust.json` (never committed).
+  const handleArtifactTrust = withValidation(
+    ArtifactTrustRequestSchema,
+    async (_req, res, body) => {
+      try {
+        const approvedPackages = approvePackages(contentDir, body.packages);
+        successResponse(res, 200, ArtifactTrustSuccessSchema, { approvedPackages }, {});
+      } catch (e) {
+        errorResponse(res, 500, 'urn:ok:error:internal-server-error', 'Internal server error.', {
+          handler: 'artifact-trust',
+          cause: e,
+        });
+      }
+    },
+    { handler: 'artifact-trust', method: 'POST' },
   );
 
   /** 24h in milliseconds — rescue buffers older than this are excluded/cleaned. */
@@ -17656,6 +17767,7 @@ export function createApiExtension(options: ApiExtensionOptions): Extension {
     '/api/artifact-renderer': handleArtifactRenderer,
     '/api/artifacts/vendor/react-runtime.js': handleArtifactVendorReact,
     '/api/artifacts/write': handleArtifactWrite,
+    '/api/artifacts/trust': handleArtifactTrust,
     '/api/document': handleDocumentRead,
     '/api/documents': handleDocumentList,
     '/api/backlinks': handleBacklinks,
@@ -17762,6 +17874,7 @@ export function createApiExtension(options: ApiExtensionOptions): Extension {
     '/api/delete-path',
     '/api/trash/cleanup',
     '/api/artifacts/write',
+    '/api/artifacts/trust',
     '/api/agent-write',
     '/api/agent-write-md',
     '/api/frontmatter-patch',
