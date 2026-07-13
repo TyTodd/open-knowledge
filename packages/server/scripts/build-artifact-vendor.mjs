@@ -30,6 +30,11 @@ const entry = [
   "export { default } from 'react';",
   `export { ${names.join(', ')} } from 'react';`,
   "export { jsx, jsxs } from 'react/jsx-runtime';",
+  // jsxDEV: bun's bundler emits the DEVELOPMENT JSX runtime, so the import map
+  // maps react/jsx-dev-runtime here too. React's production jsx-dev-runtime has
+  // no jsxDEV export, so alias it to the production `jsx` — jsxDEV's first three
+  // args (type, props, key) match jsx; the extra dev-only args are ignored.
+  "export { jsx as jsxDEV } from 'react/jsx-runtime';",
   "export { createRoot, hydrateRoot } from 'react-dom/client';",
 ].join('\n');
 

@@ -255,6 +255,9 @@ export function buildArtifactModuleIframeHeader(
     imports: {
       react: reactRuntimeUrl,
       'react/jsx-runtime': reactRuntimeUrl,
+      // bun (tier-2) emits the development JSX runtime; the vendored bundle
+      // aliases jsxDEV → jsx so both runtimes resolve to the one instance.
+      'react/jsx-dev-runtime': reactRuntimeUrl,
       'react-dom/client': reactRuntimeUrl,
     },
   });

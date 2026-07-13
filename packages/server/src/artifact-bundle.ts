@@ -207,6 +207,11 @@ export async function bundleRenderer(opts: {
       'react-dom/client',
       '--external',
       'react/jsx-runtime',
+      // bun emits the development JSX runtime; keep it external too (resolved by
+      // the iframe import map to the vendored bundle) rather than trying to
+      // bundle it from a node_modules that has no react installed.
+      '--external',
+      'react/jsx-dev-runtime',
       '--outfile',
       out,
     ],
