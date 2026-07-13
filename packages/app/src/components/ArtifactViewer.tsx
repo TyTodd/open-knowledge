@@ -156,9 +156,12 @@ export function ArtifactViewer({ assetPath, rendererPath }: ArtifactViewerProps)
   })();
 
   // Latest value in a ref so the message handler applies patches against current
-  // state without re-subscribing on every change.
+  // state without re-subscribing on every change. Written in an effect, never
+  // during render (the React Compiler forbids ref writes in render).
   const valueRef = useRef<unknown>(parsed.value);
-  valueRef.current = parsed.value;
+  useEffect(() => {
+    valueRef.current = parsed.value;
+  }, [parsed.value]);
 
   // Fetch the renderer HTML (module renderers are deferred — see placeholder).
   useEffect(() => {
@@ -168,7 +171,10 @@ export function ArtifactViewer({ assetPath, rendererPath }: ArtifactViewerProps)
     (async () => {
       try {
         const res = await fetch(`/api/artifact-renderer?path=${encodeURIComponent(rendererPath)}`);
-        if (!res.ok) throw new Error(`renderer fetch failed (${res.status})`);
+        if (!res.ok) {
+          if (!cancelled) setRendererError(`renderer fetch failed (${res.status})`);
+          return;
+        }
         const html = await res.text();
         if (!cancelled) setRendererHtml(html);
       } catch (e) {
