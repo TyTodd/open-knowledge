@@ -30,7 +30,6 @@ import { homedir } from 'node:os';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { setTimeout as wait } from 'node:timers/promises';
-import { fileURLToPath } from 'node:url';
 import type { Document, Extension, Hocuspocus } from '@hocuspocus/server';
 import {
   AGENT_ICON_COLORS,
@@ -418,6 +417,7 @@ import {
 import { bundleRenderer, detectExternalImports } from './artifact-bundle.ts';
 import { ArtifactRegistry } from './artifact-registry.ts';
 import { approvePackages, getApprovedPackages } from './artifact-trust.ts';
+import { resolveVendorReactRuntime } from './artifact-vendor-path.ts';
 import {
   type BacklinkIndex,
   computeBrokenOutboundLinks,
@@ -9242,35 +9242,26 @@ export function createApiExtension(options: ApiExtensionOptions): Extension {
     { handler: 'artifact-renderer', method: 'GET', skipBodyParse: true },
   );
 
-  // Vendored React 19 browser-ESM (built by scripts/build-artifact-vendor.ts),
+  // Vendored React 19 browser-ESM (built by scripts/build-artifact-vendor.mjs),
   // served to the renderer iframe's import map so JSX/TSX renderers can
   // `import React from 'react'` etc. under the null-origin sandbox. Read once
-  // from disk, cached. NOTE: resolved relative to this source file — correct in
-  // dev; production packaging must ship `src/vendor/react/` with the bundle
-  // (follow-up). Absent → 404, and the viewer keeps HTML renderers working.
+  // from disk, cached. Resolution (dev source tree + packaged dist/cli assets)
+  // lives in `resolveVendorReactRuntime` — the server `build:artifact-assets`
+  // step ships the file into `dist/assets/artifacts/` and the CLI build copies
+  // it into `cli/dist/…`, which OK Desktop bundles. Absent → 404, and the viewer
+  // keeps HTML renderers working.
   let vendorReactRuntime: string | null | undefined;
   const handleArtifactVendorReact = withValidation(
     EmptyRequestSchema,
     async (_req, res) => {
       if (vendorReactRuntime === undefined) {
-        // Try several anchors so this resolves whether the module runs from its
-        // source (bun/tsx: import.meta.url), the Vite dev SSR loader (where
-        // import.meta.url may be rewritten), or a packaged build. cwd varies by
-        // launcher (repo root, packages/app via the dev filter, or packages/server).
-        const rel = 'vendor/react/react-runtime.js';
-        const candidates = [
-          fileURLToPath(new URL(`./${rel}`, import.meta.url)),
-          resolve(process.cwd(), 'packages/server/src', rel),
-          resolve(process.cwd(), '../server/src', rel),
-          resolve(process.cwd(), 'src', rel),
-        ];
         vendorReactRuntime = null;
-        for (const candidate of candidates) {
+        const vendorPath = resolveVendorReactRuntime();
+        if (vendorPath !== null) {
           try {
-            vendorReactRuntime = readFileSync(candidate, 'utf-8');
-            break;
+            vendorReactRuntime = readFileSync(vendorPath, 'utf-8');
           } catch {
-            // try the next anchor
+            // Resolved but unreadable (perms / race) — fall through to 404.
           }
         }
       }

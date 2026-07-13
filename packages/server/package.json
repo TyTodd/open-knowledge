@@ -59,8 +59,9 @@
     "@parcel/watcher": "^2.5.6"
   },
   "scripts": {
-    "build": "tsdown && bun run build:skill-bundles",
+    "build": "tsdown && bun run build:skill-bundles && bun run build:artifact-assets",
     "build:skill-bundles": "bun scripts/build-skill-bundles.ts",
+    "build:artifact-assets": "bun scripts/copy-artifact-vendor-asset.mjs",
     "typecheck": "tsc --noEmit",
     "test": "bun test --timeout 30000"
   },
