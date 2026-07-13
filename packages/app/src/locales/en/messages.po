@@ -890,6 +890,10 @@ msgstr "Are you sure you want to delete {itemName}? This action cannot be undone
 msgid "Are you sure you want to delete {targetCount} selected items? Folders and all files inside them will be deleted. This action cannot be undone."
 msgstr "Are you sure you want to delete {targetCount} selected items? Folders and all files inside them will be deleted. This action cannot be undone."
 
+#: src/components/ArtifactViewToggle.tsx
+msgid "Artifact view"
+msgstr "Artifact view"
+
 #: src/components/BottomComposer.tsx
 msgid "Ask"
 msgstr "Ask"
@@ -5627,9 +5631,13 @@ msgstr "Pushing"
 msgid "Quote"
 msgstr "Quote"
 
-#: src/components/ArtifactViewer.tsx
+#: src/components/ArtifactViewToggle.tsx
 msgid "Raw"
 msgstr "Raw"
+
+#: src/components/ArtifactViewToggle.tsx
+msgid "Raw view"
+msgstr "Raw view"
 
 #: src/components/AuthModal.tsx
 msgid "Re-authenticate with GitHub"
@@ -5862,10 +5870,14 @@ msgstr "Renaming"
 msgid "Renaming changes the file on disk and the id agents use to pick this template."
 msgstr "Renaming changes the file on disk and the id agents use to pick this template."
 
-#: src/components/ArtifactViewer.tsx
+#: src/components/ArtifactViewToggle.tsx
 #: src/components/EditorModeToggle.tsx
 msgid "Rendered"
 msgstr "Rendered"
+
+#: src/components/ArtifactViewToggle.tsx
+msgid "Rendered view"
+msgstr "Rendered view"
 
 #: src/components/ArtifactViewer.tsx
 msgid "Renderer failed to load:"

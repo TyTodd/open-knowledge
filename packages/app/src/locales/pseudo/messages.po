@@ -885,6 +885,10 @@ msgstr ""
 msgid "Are you sure you want to delete {targetCount} selected items? Folders and all files inside them will be deleted. This action cannot be undone."
 msgstr ""
 
+#: src/components/ArtifactViewToggle.tsx
+msgid "Artifact view"
+msgstr ""
+
 #: src/components/BottomComposer.tsx
 msgid "Ask"
 msgstr ""
@@ -5622,8 +5626,12 @@ msgstr ""
 msgid "Quote"
 msgstr ""
 
-#: src/components/ArtifactViewer.tsx
+#: src/components/ArtifactViewToggle.tsx
 msgid "Raw"
+msgstr ""
+
+#: src/components/ArtifactViewToggle.tsx
+msgid "Raw view"
 msgstr ""
 
 #: src/components/AuthModal.tsx
@@ -5857,9 +5865,13 @@ msgstr ""
 msgid "Renaming changes the file on disk and the id agents use to pick this template."
 msgstr ""
 
-#: src/components/ArtifactViewer.tsx
+#: src/components/ArtifactViewToggle.tsx
 #: src/components/EditorModeToggle.tsx
 msgid "Rendered"
+msgstr ""
+
+#: src/components/ArtifactViewToggle.tsx
+msgid "Rendered view"
 msgstr ""
 
 #: src/components/ArtifactViewer.tsx

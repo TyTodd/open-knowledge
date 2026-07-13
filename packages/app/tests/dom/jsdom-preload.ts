@@ -40,6 +40,11 @@ Object.assign(globalThis, {
   Element: win.Element,
   Node: win.Node,
   NodeList: win.NodeList,
+  // `@pierre/trees`' root entry self-registers its `<file-tree>` custom element
+  // at import time via `customElements.get(...)`. Any dom test that (transitively)
+  // imports the package — e.g. the standalone file-tree icon reuse — throws
+  // `ReferenceError: customElements is not defined` without this.
+  customElements: win.customElements,
   // React 19's act-compat path walks the DOM during fireEvent dispatch and
   // reads `NodeFilter` from globalThis (used internally by some traversal
   // helpers). Without this, any `fireEvent.*` call from
